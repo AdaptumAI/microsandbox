@@ -6,5 +6,8 @@
     "build": "npm run build -w @microsandbox/types && npm run build -w @microsandbox/protocol-client && npm run build -w @microsandbox/agent-client && npm run build -w @microsandbox/control-client",
     "typecheck": "node protocol-fixtures/sync-rust-fixtures.mjs && npm run typecheck --workspaces && node protocol-fixtures/check-readmes.mjs",
     "test": "npm test --workspaces --if-present"
+  },
+  "overrides": {
+    "vite": "^8.3.7"
   }
 }
