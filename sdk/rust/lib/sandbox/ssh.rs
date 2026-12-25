@@ -3156,6 +3156,7 @@ fn terminal_path_for_fd(fd: std::os::fd::RawFd) -> std::io::Result<std::path::Pa
 fn open_nonblocking_terminal_input(path: &std::path::Path) -> std::io::Result<std::fs::File> {
     use std::os::fd::AsRawFd;
 
+    // nosec: opens local TTY device path returned by ttyname_r for non-blocking SSH terminal input
     let file = std::fs::File::open(path)?;
     let fd = file.as_raw_fd();
     let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };

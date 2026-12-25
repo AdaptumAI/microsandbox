@@ -195,7 +195,9 @@ pub unsafe extern "C" fn msb_sandbox_restore(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
+        // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let options: RestoreOptions = serde_json::from_str(&unsafe { cstr(opts_json) }?)
             .map_err(|e| FfiError::invalid_argument(format!("invalid restore options: {e}")))?;
         let builder = builder(name, &options)?;

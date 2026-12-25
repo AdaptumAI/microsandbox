@@ -43,6 +43,8 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Free disk space (hosted Linux)
         if: inputs.os == 'linux' && runner.environment == 'github-hosted'

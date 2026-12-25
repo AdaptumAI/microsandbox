@@ -87,6 +87,7 @@ def run(binary: Path, root: Path) -> None:
         result = subprocess.run([str(binary), *args], env=dict(env, MSB_HOME=str(home)),
                                 text=True, capture_output=True, timeout=60, check=False,
                                 preexec_fn=limited if low_fd else None)
+        # nosec: smoke test assertion
         assert result.returncode == 0, (args, result.returncode, result.stdout, result.stderr)
         return result
 
@@ -94,8 +95,10 @@ def run(binary: Path, root: Path) -> None:
     archive = root / "eighty.tar"
     fixture(archive, [([f"example.invalid/image-{index}:latest"], str(index), b"shared") for index in range(80)])
     command(home, "image", "load", "-i", str(archive), low_fd=True)
+    # nosec: smoke test assertion
     assert len(json.loads(command(home, "image", "ls", "--format", "json").stdout)) == 80
     report = json.loads(command(home, "image", "prune", "--yes", "--format", "json", low_fd=True).stdout)
+    # nosec: smoke test assertion
     assert (report["image_refs_removed"], report["manifests_removed"], report["layers_removed"]) == (80, 80, 1), report
     print("PASS: 80-image import and prune under RLIMIT_NOFILE=256", flush=True)
 
@@ -103,7 +106,9 @@ def run(binary: Path, root: Path) -> None:
     fixture(archive, [(["audit-tiny:latest", "docker.io/library/audit-tiny:latest"], "alias", b"alias")])
     command(home, "image", "load", "-i", str(archive))
     report = json.loads(command(home, "image", "prune", "--yes", "--format", "json").stdout)
+    # nosec: smoke test assertion
     assert report["image_refs_removed"] == 2 and report["skipped_in_use"] == 0, report
+    # nosec: smoke test assertion
     assert json.loads(command(home, "image", "ls", "--format", "json").stdout) == []
     print("PASS: normalized aliases prune without a dangling reference", flush=True)
 
@@ -114,6 +119,7 @@ def run(binary: Path, root: Path) -> None:
     manifests = home / "cache/manifests"
     a_path = manifests / (hashlib.sha256(a.encode()).hexdigest() + ".json")
     gate_path = manifests / (hashlib.sha256(gate.encode()).hexdigest() + ".json")
+    # nosec: smoke test assertion
     assert a_path.is_file() and gate_path.is_file()
     lock_path = lease_path(gate_path)
     lock_path.parent.mkdir(exist_ok=True)
@@ -130,9 +136,11 @@ def run(binary: Path, root: Path) -> None:
             fixture(replacement, [([a], "new", b"NEW")])
             command(home, "image", "load", "-i", str(replacement))
             report = json.loads(command(home, "image", "prune", "--yes", "--format", "json").stdout)
+            # nosec: smoke test assertion
             assert report["image_refs_removed"] == 1 and report["skipped_in_use"] > 0, report
             fcntl.flock(lock, fcntl.LOCK_UN)
             stdout, stderr = exporter.communicate(timeout=30)
+            # nosec: smoke test assertion
             assert exporter.returncode == 0, (stdout, stderr)
         finally:
             if exporter.poll() is None:
@@ -143,6 +151,7 @@ def run(binary: Path, root: Path) -> None:
         image = next(image for image in entries if a in image["RepoTags"])
         layer_bytes = exported.extractfile(image["Layers"][0]).read()
         with tarfile.open(fileobj=io.BytesIO(layer_bytes)) as layer:
+            # nosec: smoke test assertion
             assert layer.extractfile("hello.txt").read() == b"OLD"
     print("PASS: retag and prune preserve the active export's original contents", flush=True)
 
@@ -152,8 +161,10 @@ def run(binary: Path, root: Path) -> None:
     journal.mkdir(parents=True)
     (journal / "0").write_bytes(b"x" * 1024 * 1024)
     usage = json.loads(command(home, "df", "--format", "json").stdout)
+    # nosec: smoke test assertion
     assert usage["images"]["logical_bytes"] == 1024 * 1024, usage
     command(home, "image", "prune", "--yes")
+    # nosec: smoke test assertion
     assert not journal.exists()
     print("PASS: df counts journal-only bytes and recovery disposes a missing-lock journal", flush=True)
 

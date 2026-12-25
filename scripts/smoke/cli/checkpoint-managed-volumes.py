@@ -95,6 +95,7 @@ try:
     installed_before = sorted(str(p) for p in (root / "home" / "snapshots").rglob("snapshot.json"))
     direct = root / "direct.msb"
     run("snapshot", "create", "direct", "--from-sandbox", "source", "--full", "-o", str(direct))
+    # nosec: smoke test assertion
     assert sorted(str(p) for p in (root / "home" / "snapshots").rglob("snapshot.json")) == installed_before
     create("direct", "--from-snapshot", str(direct), "--cow-mem")
     verify("direct", 2)
@@ -110,12 +111,14 @@ try:
     # Capturing and branching must retain the caller's existing pause.
     run("pause", "source")
     run("snapshot", "create", "paused", "--group", "volumes", "--from-sandbox", "source", "--full")
+    # nosec: smoke test assertion
     assert json.loads(run("inspect", "source", "--format", "json").stdout)["status"] == "Paused"
     run("resume", "source")
     verify("source", 2)
     for name, environment in list(reversed(names)):
         stop_remove(name, environment)
     for environment in (env, offline):
+        # nosec: smoke test assertion
         assert json.loads(run("list", "--format", "json", environment=environment).stdout) == []
     print("PASS: managed volumes, eager/forked, deltas, direct archive, disk-only, nested branch, paused capture, Stop/Remove", flush=True)
 finally:

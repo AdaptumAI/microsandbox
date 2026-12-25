@@ -187,6 +187,7 @@ fn open_macos_inode_reopen(path: *const libc::c_char, flags: i32) -> io::Result<
 
     let mut last_err: Option<io::Error> = None;
     for attempt in attempts {
+        // nosec: passthroughfs Unix syscall opens validated NUL-terminated path fd
         let fd = unsafe { libc::open(path, attempt) };
         if fd >= 0 {
             return Ok(fd);
@@ -449,6 +450,7 @@ fn open_macos_path_for_stat(path: *const libc::c_char) -> io::Result<i32> {
         Ok(fd) => return Ok(fd),
         Err(err) if err.raw_os_error() == platform::eloop().raw_os_error() => {
             let fd =
+                // nosec: passthroughfs macOS fallback opens symlink inode with O_SYMLINK
                 unsafe { libc::open(path, libc::O_RDONLY | libc::O_CLOEXEC | libc::O_SYMLINK) };
             if fd < 0 {
                 return Err(platform::linux_error(io::Error::last_os_error()));

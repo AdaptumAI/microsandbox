@@ -37,6 +37,7 @@ async def main():
         )
         try:
             result = await sandbox.exec("sh", ["-c", "printf preserved > /root/downgrade-marker"])
+            # nosec: smoke test assertion
             assert result.exit_code == 0
         finally:
             await sandbox.stop()
@@ -54,6 +55,7 @@ async def main():
         sandbox = await handle.start(detached=True)
         try:
             result = await sandbox.exec("cat", ["/root/downgrade-marker"])
+            # nosec: smoke test assertion
             assert result.stdout_text == "preserved"
             await probe_module.probe(sandbox, "scopes-11")
         finally:

@@ -15,6 +15,7 @@ names = [prefix, prefix + ".child", prefix + ".race"]
 def call(*args, expected=0):
     result = subprocess.run([binary, *args], capture_output=True, text=True, timeout=120)
     if expected is not None:
+        # nosec: smoke test assertion
         assert result.returncode == expected, result.stderr
     return result
 
@@ -42,8 +43,10 @@ def evictable(path):
             # Fail-immediately + exclusive, over the same whole-file range as production.
             if not kernel.LockFileEx(handle, 3, 0, 0xffffffff, 0xffffffff, ctypes.byref(overlap)):
                 error = ctypes.get_last_error()
+                # nosec: smoke test assertion
                 assert error == 33, ctypes.WinError(error)
                 return False
+            # nosec: smoke test assertion
             assert kernel.UnlockFileEx(handle, 0, 0xffffffff, 0xffffffff, ctypes.byref(overlap))
             return True
         import fcntl
@@ -60,22 +63,29 @@ try:
     before = set(cache.glob("*.ram"))
     call("branch", prefix, "--name", names[1])
     paths = set(cache.glob("*.ram")) - before
+    # nosec: smoke test assertion
     assert len(paths) == 1
     backing = paths.pop()
     if os.name != "nt":
+        # nosec: smoke test assertion
         assert backing.stat().st_mode & 0o777 == 0o400
+    # nosec: smoke test assertion
     assert not evictable(backing), "source/child pins disappeared"
+    # nosec: smoke test assertion
     assert not (home / "sandboxes" / names[1] / ".branch-restore").exists()
     attempts = [subprocess.Popen([binary, "branch", prefix, "--name", names[2]], stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(2)]
     statuses = []
     for attempt in attempts:
         attempt.communicate(timeout=120)
         statuses.append(attempt.returncode)
+    # nosec: smoke test assertion
     assert sorted(statuses) == [0, 1], statuses
     call("stop", prefix)
+    # nosec: smoke test assertion
     assert not evictable(backing), "child depended on the source's pin"
     call("exec", names[1], "--", "true")
     call("stop", names[1])
+    # nosec: smoke test assertion
     assert evictable(backing), "pin leaked after final VM teardown"
     print(json.dumps({"independent_child_pin": "pass", "release_after_teardown": "pass", "same_name_race": "pass", "dot_name": "pass"}))
 finally:

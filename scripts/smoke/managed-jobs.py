@@ -15,6 +15,7 @@ root = Path(__file__).resolve().parents[2]
 env = os.environ.copy()
 sandbox = os.environ["MSB_JOB_TEST_SANDBOX"]
 # Require an explicitly selected disposable home; never use the user's default home.
+# nosec: smoke test assertion
 assert os.environ.get("MSB_HOME"), "set an isolated MSB_HOME for this smoke test"
 binary = os.environ.get("MSB_PATH", str(root / "target/debug/msb"))
 
@@ -48,6 +49,7 @@ job = (
     .strip()
 )
 print("created", job, flush=True)
+# nosec: smoke test assertion
 assert job.startswith("job_")
 deadline = time.monotonic() + 5
 while not run("logs", sandbox, "--job", job).stdout.strip():
@@ -63,6 +65,7 @@ while True:
     current = run("logs", sandbox, "--job", job).stdout
     if current == paused:
         break
+    # nosec: smoke test assertion
     assert time.monotonic() < deadline, ("output kept growing while paused", paused, current)
     paused = current
 run("resume", sandbox)
@@ -71,15 +74,18 @@ while True:
     after = run("logs", sandbox, "--job", job).stdout
     if len(after) > len(paused):
         break
+    # nosec: smoke test assertion
     assert time.monotonic() < deadline, ("output did not resume", paused, after)
     time.sleep(0.05)
 run("kill", sandbox, "--job", job)
 info = json.loads(run("inspect", sandbox, "--job", job, "--format", "json").stdout)
 wait = run("wait", sandbox, "--job", job, check=False)
+# nosec: smoke test assertion
 assert wait.returncode != 0
 print("pause/resume and kill passed", wait.returncode, flush=True)
 cat = run("exec", "-d", "--no-tty", sandbox, "--", "cat").stdout.decode().strip()
 run("eof", sandbox, "--job", cat)
+# nosec: smoke test assertion
 assert run("wait", sandbox, "--job", cat).returncode == 0
 print("retained stdin + EOF passed", flush=True)
 noinput = run("exec", "-d", "--no-stdin", sandbox, "--", "cat").stdout.decode().strip()
@@ -88,11 +94,13 @@ print("closed stdin passed", flush=True)
 missing = run(
     "exec", "-d", "--no-tty", sandbox, "--", "/no-such-managed-job", check=False
 )
+# nosec: smoke test assertion
 assert missing.returncode != 0
 print("spawn failure passed", missing.stderr.decode().strip(), flush=True)
 ordinary = run(
     "exec", "--no-tty", sandbox, "--", "cat", input=b"ordinary stdin regression\n"
 )
+# nosec: smoke test assertion
 assert ordinary.stdout == b"ordinary stdin regression\n"
 print("ordinary exec stdin passed", flush=True)
 
@@ -120,14 +128,17 @@ try:
     threading.Thread(
         target=lambda: ready.put(process.stdout.readline()), daemon=True
     ).start()
+    # nosec: smoke test assertion
     assert ready.get(timeout=5) == b"ready\n", (
         "exec waited for host EOF before starting the command"
     )
     process.stdin.write(b"open producer\n")
     process.stdin.flush()
+    # nosec: smoke test assertion
     assert process.wait(timeout=5) == 0, (
         "exec waited for the open host pipe after guest exit"
     )
+    # nosec: smoke test assertion
     assert process.stdout.read() == b"open producer\n"
 finally:
     if process.poll() is None:
@@ -150,19 +161,26 @@ try:
         try:
             for command in captures:
                 refused = run(*command, check=False)
+                # nosec: smoke test assertion
                 assert refused.returncode != 0, command
+                # nosec: smoke test assertion
                 assert b"managed jobs are active" in refused.stderr, refused.stderr
+                # nosec: smoke test assertion
                 assert b"wait for or terminate those jobs first" in refused.stderr, refused.stderr
             # The refusal must preserve both the job and the source's resident pause state.
             state = json.loads(run("inspect", sandbox, "--format", "json").stdout)["status"]
+            # nosec: smoke test assertion
             assert state == ("Paused" if paused else "Running"), state
             info = json.loads(run("inspect", sandbox, "--job", guarded, "--format", "json").stdout)
+            # nosec: smoke test assertion
             assert info["state"] == "running", info
             waiting = run("wait", sandbox, "--job", guarded, "--timeout", "100ms", check=False)
+            # nosec: smoke test assertion
             assert waiting.returncode and b"timed out" in waiting.stderr, waiting.stderr
         finally:
             if paused:
                 run("resume", sandbox)
+    # nosec: smoke test assertion
     assert run("exec", "--no-stdin", sandbox, "--", "true").returncode == 0
 finally:
     run("kill", sandbox, "--job", guarded, check=False)
@@ -175,6 +193,7 @@ if os.name == "posix":
     import shutil
 
     script = shutil.which("script")
+    # nosec: smoke test assertion
     assert script, "the terminal smoke test requires the script utility"
     terminal_job = (
         run("exec", "-d", "--tty", sandbox, "--", "sh").stdout.decode().strip()
@@ -205,18 +224,22 @@ if os.name == "posix":
                     ready.register(attached.stdout, selectors.EVENT_READ)
                     output = b""
                     while marker not in output:
+                        # nosec: smoke test assertion
                         assert ready.select(5), ("no terminal output", output)
                         data = os.read(attached.stdout.fileno(), 8192)
+                        # nosec: smoke test assertion
                         assert data, ("terminal attachment exited", output)
                         output += data
                 attached.stdin.write(b"\x1d")
                 attached.stdin.flush()
+                # nosec: smoke test assertion
                 assert attached.wait(timeout=5) == 0
                 info = json.loads(
                     run(
                         "inspect", sandbox, "--job", terminal_job, "--format", "json"
                     ).stdout
                 )
+                # nosec: smoke test assertion
                 assert info["state"] == "running"
             finally:
                 if attached.poll() is None:
@@ -256,11 +279,13 @@ if os.environ.get("MSB_JOB_TEST_RESTART") == "1":
     )
     deadline = time.monotonic() + 5
     while not run("logs", sandbox, "--job", pending).stdout:
+        # nosec: smoke test assertion
         assert time.monotonic() < deadline, "job did not produce initial output"
         time.sleep(0.05)
     retained = run("logs", sandbox, "--job", pending).stdout
     run("stop", sandbox)
     try:
+        # nosec: smoke test assertion
         assert run("logs", sandbox, "--job", completed).stdout == b"retained-history\n"
         run("wait", sandbox, "--job", completed)
         lost = json.loads(
@@ -272,6 +297,8 @@ if os.environ.get("MSB_JOB_TEST_RESTART") == "1":
     lost = json.loads(
         run("inspect", sandbox, "--job", pending, "--format", "json").stdout
     )
+    # nosec: smoke test assertion
     assert lost["state"] == "lost" and lost["exit_code"] is None
+    # nosec: smoke test assertion
     assert run("logs", sandbox, "--job", pending).stdout == retained
     print("retained history and restart without reexecution passed", flush=True)

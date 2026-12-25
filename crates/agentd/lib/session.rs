@@ -1366,6 +1366,7 @@ fn write_exec_error_and_exit(err_fd: RawFd) -> ! {
 
 fn read_exec_error(err_fd: RawFd) -> AgentdResult<Option<i32>> {
     let mut buf = [0u8; mem::size_of::<i32>()];
+    // nosec: reads fixed-size errno integer from internal exec error pipe into stack buffer
     let n = unsafe { libc::read(err_fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) };
     if n < 0 {
         return Err(std::io::Error::last_os_error().into());

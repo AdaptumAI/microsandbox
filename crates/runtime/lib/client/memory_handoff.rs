@@ -86,6 +86,7 @@ pub fn send_first(socket: RawFd, file: &File, byte: u8) -> io::Result<()> {
         let header = libc::CMSG_FIRSTHDR(&msg);
         (*header).cmsg_level = libc::SOL_SOCKET;
         (*header).cmsg_type = libc::SCM_RIGHTS;
+        // nosec: computes SCM_RIGHTS ancillary control message length for a single RawFd
         (*header).cmsg_len = libc::CMSG_LEN(std::mem::size_of::<RawFd>() as u32) as usize;
         std::ptr::write_unaligned(libc::CMSG_DATA(header).cast::<RawFd>(), file.as_raw_fd());
     }
@@ -140,6 +141,7 @@ pub fn receive_first(socket: RawFd) -> io::Result<Option<(u8, Option<File>)>> {
                 let bytes = (*header)
                     .cmsg_len
                     .saturating_sub(libc::CMSG_LEN(0) as usize);
+                // nosec: iterates over received RawFd count bounded by SCM_RIGHTS cmsg payload length
                 for index in 0..bytes / std::mem::size_of::<RawFd>() {
                     let fd = std::ptr::read_unaligned(
                         libc::CMSG_DATA(header).cast::<RawFd>().add(index),

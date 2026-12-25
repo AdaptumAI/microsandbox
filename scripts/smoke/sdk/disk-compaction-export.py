@@ -17,6 +17,7 @@ async def main():
     out.mkdir(parents=True, exist_ok=True)
     source = await Sandbox.get(prefix)
     plan = await measure("python-plan", source.compact(dry_run=True))
+    # nosec: smoke test assertion
     assert plan["dry_run"] and plan["input_layers"] >= 2
     await measure("python-stopped-compact", source.compact())
     try:
@@ -36,6 +37,7 @@ async def main():
             await measure("python-live-plan-" + variant, child.compact(dry_run=True))
             await measure("python-live-compact-" + variant, child.compact(layers=3))
             result = await child.exec("sh", ["-c", "sha256sum -c /expected"])
+            # nosec: smoke test assertion
             assert result.exit_code == 0
         finally:
             if child:

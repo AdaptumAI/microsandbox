@@ -123,6 +123,7 @@ pub unsafe extern "C" fn msb_jobs(
         if buf_len < 4 * 1024 * 1024 {
             return Err(invalid("job responses require a four MiB buffer"));
         }
+        // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let request: Value = serde_json::from_str(&unsafe { cstr(request) }?).map_err(invalid)?;
         Ok(Box::pin(async move {
             dispatch(sandbox_handle, request)

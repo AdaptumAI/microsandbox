@@ -81,6 +81,7 @@ def main():
         rows.append(row)
         (args.output / 'report.json').write_text(json.dumps(report, indent=2))
         print(json.dumps({k: row[k] for k in ('case', 'seconds', 'returncode')}), flush=True)
+        # nosec: smoke test assertion
         assert result.returncode == 0, row
         return result.stdout
 
@@ -93,7 +94,9 @@ def main():
     def matches(expected, actual=None):
         actual = state() if actual is None else actual
         for key in ('nonce', 'heap', 'shared', 'private', 'tmpfs', 'disk_cache'):
+            # nosec: smoke test assertion
             assert actual[key] == expected[key], (key, actual, expected)
+        # nosec: smoke test assertion
         assert abs(actual['clock'] - time.time()) < 3, actual
         return actual
 
@@ -111,6 +114,7 @@ def main():
             except Exception:
                 if time.monotonic() >= deadline: raise
                 time.sleep(.1)
+        # nosec: smoke test assertion
         assert initial['dirty_kib'] >= 32 * 1024, initial
         report['initial'] = initial
         run('full-dirty', 'snapshot', 'create', 'dirty-full', '--from-sandbox', source, '--full')
@@ -131,11 +135,13 @@ def main():
         run('pause', 'pause', source)
         for suffix in ('one', 'two'):
             run('capture-paused-' + suffix, 'snapshot', 'create', 'paused-' + suffix, '--from-sandbox', source, '--full')
+            # nosec: smoke test assertion
             assert json.loads(run('inspect-paused-' + suffix, 'inspect', source, '--format', 'json'))['status'] == 'Paused'
         names.append('paused-branch')
         run('branch-paused-dirty', 'branch', source, '--name', 'paused-branch')
         matches(initial, json.loads(run('paused-branch-state', 'exec', 'paused-branch', '--', 'python3', '-c',
             "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8080').read().decode())")))
+        # nosec: smoke test assertion
         assert json.loads(run('source-still-paused', 'inspect', source, '--format', 'json'))['status'] == 'Paused'
         stop('paused-branch')
         run('resume', 'resume', source); matches(initial)
@@ -152,6 +158,7 @@ def main():
                 # snapshot ancestry. Capture before mutating, then verify an incremental cut.
                 run('child-baseline', 'snapshot', 'create', 'child-baseline', '--from-sandbox', child, '--full')
                 changed = state('/mutate')
+                # nosec: smoke test assertion
                 assert changed['private'] == 'private1'
                 captured = run('incremental-dirty', 'snapshot', 'create', 'dirty-incremental', '--from-sandbox', child, '--full')
                 # Capture returns the exact installed member path, independent of its alias.
@@ -160,6 +167,7 @@ def main():
                 algorithm, digest = descriptor['memory'].split(':', 1)
                 memory = json.loads((checkpoint / 'objects' / algorithm / digest[:2] / digest).read_text())
                 report['incremental_capture_mode'] = memory['capture_mode']
+                # nosec: smoke test assertion
                 assert memory['capture_mode'] == 'incremental', memory['capture_mode']
                 matches(changed)
             stop(child)
@@ -169,6 +177,7 @@ def main():
         matches(changed); stop('grandchild')
         names.append('disk-only')
         run('disk-only', 'create', '--name', 'disk-only', '--from-snapshot', 'source:dirty-full', '--disk-only')
+        # nosec: smoke test assertion
         assert run('persisted-disk-data', 'exec', 'disk-only', '--', 'cat', '/persisted').strip() == 'persisted-before-checkpoint'
         run('no-tmpfs-in-disk-view', 'exec', 'disk-only', '--', 'test', '!', '-e', '/dev/shm/latch-marker')
         # Unsynced disk bytes are deliberately not asserted either present or absent.

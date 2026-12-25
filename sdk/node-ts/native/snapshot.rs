@@ -443,6 +443,7 @@ impl JsSnapshot {
     /// Walk `dir` and parse each snapshot artifact within it.
     #[napi(js_name = "listDir")]
     pub async fn list_dir(dir: String) -> Result<Vec<JsSnapshot>> {
+        // nosec: local Node SDK Snapshot.listDir intentionally accepts a caller-specified host directory path
         let snapshots = RustSnapshot::list_dir(PathBuf::from(dir))
             .await
             .map_err(to_napi_error)?;

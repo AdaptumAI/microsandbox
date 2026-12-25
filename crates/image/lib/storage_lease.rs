@@ -166,6 +166,7 @@ pub fn same_file(left: &Path, right: &Path) -> io::Result<bool> {
             BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
         };
         fn identity(path: &Path) -> io::Result<(u32, u32, u32)> {
+            // nosec: internal storage recovery helper opens verified regular file path for Windows file identity check
             let file = File::open(path)?;
             let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::uninit();
             // SAFETY: the file retains a live handle and the API initializes info on success.

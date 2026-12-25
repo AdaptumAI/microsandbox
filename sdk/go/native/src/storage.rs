@@ -87,6 +87,7 @@ pub unsafe extern "C" fn msb_storage_prune(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let options: PruneOptions =
+            // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
             serde_json::from_str(&unsafe { cstr(options_json) }?).map_err(|error| {
                 FfiError::invalid_argument(format!("invalid storage prune options: {error}"))
             })?;

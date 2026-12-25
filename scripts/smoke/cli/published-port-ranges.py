@@ -98,6 +98,7 @@ def main():
                                         response += chunk
                             if not response:
                                 raise ConnectionError("guest listener is not ready")
+                            # nosec: smoke test assertion
                             assert response == expected, (host, guest, response, expected)
                             break
                         except OSError:

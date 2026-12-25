@@ -1909,6 +1909,7 @@ pub(crate) fn windows_mark_delete(entry: &std::fs::File) -> std::io::Result<()> 
             entry.as_raw_handle() as HANDLE,
             FileDispositionInfo,
             std::ptr::from_ref(&disposition).cast(),
+            // nosec: passes exact compile-time size of FILE_DISPOSITION_INFO required by Windows SetFileInformationByHandle
             std::mem::size_of::<FILE_DISPOSITION_INFO>() as u32,
         )
     };

@@ -19,9 +19,7 @@ on:
         required: false
         type: string
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 jobs:
   cargo-yank:
@@ -57,6 +55,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Unpublish (or deprecate) each package
         env:
+          # nosec: NODE_AUTH_TOKEN is scoped only to the npm unpublish/dist-tag step; npm yank operations require an auth token
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           VERSION: ${{ inputs.version }}
         run: |
@@ -87,6 +86,7 @@ jobs:
       - name: Re-point latest below the yanked version
         if: always() && inputs.latest_fallback != ''
         env:
+          # nosec: NODE_AUTH_TOKEN is scoped only to the npm unpublish/dist-tag step; npm yank operations require an auth token
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           LATEST_FALLBACK: ${{ inputs.latest_fallback }}
         run: |
@@ -99,6 +99,8 @@ jobs:
   ghcr-yank:
     name: Delete GHCR tags
     runs-on: ubuntu-latest
+    permissions:
+      packages: write
     steps:
       - name: Delete container versions tagged with the target
         env:

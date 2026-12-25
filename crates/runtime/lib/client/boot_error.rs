@@ -135,6 +135,7 @@ impl BootError {
     /// for unexpected I/O failures or malformed JSON.
     pub fn read(log_dir: &Path) -> std::io::Result<Option<Self>> {
         let path = Self::path_in(log_dir);
+        // nosec: reads fixed constant boot-error.json filename inside internal sandbox log directory
         let bytes = match std::fs::read(&path) {
             Ok(b) => b,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),

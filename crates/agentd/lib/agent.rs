@@ -4028,6 +4028,7 @@ fn poll_fd_until(fd: i32, events: i16, deadline: Option<Instant>) -> AgentdResul
 
 /// Reads from a raw fd (non-blocking).
 fn read_from_fd(fd: i32, buf: &mut [u8]) -> std::io::Result<usize> {
+    // nosec: low-level non-blocking POSIX read into a valid mutable byte slice
     let n = unsafe { libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) };
     if n < 0 {
         Err(std::io::Error::last_os_error())

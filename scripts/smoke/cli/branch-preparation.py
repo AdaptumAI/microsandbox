@@ -174,13 +174,17 @@ class PreparationSmoke(BASE.Smoke):
                     for object_id in checkpoint["disks"]:
                         algorithm, digest = object_id.split(":", 1)
                         candidates = list(checkpoint_path.parent.joinpath("objects", algorithm).rglob(digest))
+                        # nosec: smoke test assertion
                         assert len(candidates) == 1, candidates
                         disk = json.loads(candidates[0].read_text())
                         for layer in disk["layers"]:
+                            # nosec: smoke test assertion
                             assert bool(layer["integrity_root"]) == getattr(self.args, "integrity", False), layer
                             path = checkpoint_path.parent / "layers" / (layer["layer_id"] + "." + layer["format"])
+                            # nosec: smoke test assertion
                             assert path.stat().st_size == layer["file_size"], layer
                             checked += 1
+                # nosec: smoke test assertion
                 assert checked, "full capture did not expose any disk layers"
                 self.report.setdefault("disk_integrity_checks", []).append(dict(case=case, recorded=getattr(self.args, "integrity", False), layers=checked))
             return result
@@ -238,9 +242,12 @@ class PreparationSmoke(BASE.Smoke):
         self.run("branch-" + child, "branch", source, "--name", child,
                  "--port", self.port_option(child))
         journal = json.loads((self.home / "sandboxes" / child / "runtime" / "root-disk.json").read_text())
+        # nosec: smoke test assertion
         assert len(journal["layers"]) >= 2, journal
+        # nosec: smoke test assertion
         assert all(bool(layer["integrity_root"]) == getattr(self.args, "integrity", False)
                    for layer in journal["layers"][:-1]), journal
+        # nosec: smoke test assertion
         assert journal["layers"][-1]["integrity_root"] is None, journal
 
     def progressing_branch(self, source, child):

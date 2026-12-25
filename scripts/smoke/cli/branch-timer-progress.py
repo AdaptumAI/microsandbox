@@ -17,6 +17,7 @@ out.mkdir(parents=True, exist_ok=True)
 prefix = os.environ["STACK8_PREFIX"]
 repeats = int(os.environ.get("STACK8_REPEATS", "100"))
 retain = int(os.environ.get("STACK8_RETAIN", "8"))
+# nosec: smoke test assertion
 assert repeats > 0 and retain > 0
 source = prefix + "-source"
 names = [source]
@@ -37,6 +38,7 @@ def run(label, *args, check=True):
     (out / (label + ".stdout")).write_text(result.stdout)
     (out / (label + ".stderr")).write_text(result.stderr)
     if check:
+        # nosec: smoke test assertion
         assert result.returncode == 0, (row, result.stderr)
     return result.stdout.strip()
 

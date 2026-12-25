@@ -161,6 +161,7 @@ fn copy_init(addr: *mut libc::c_void, len: u64, foffset: u64) {
         // SAFETY: `addr` is a writable mapping of at least `len` bytes and
         // `tail` is a valid slice of at least `to_copy` bytes.
         unsafe {
+            // nosec: DAX window mapping length and source slice length are bounds-checked above
             libc::memcpy(addr, tail.as_ptr() as *const _, to_copy);
         }
     }

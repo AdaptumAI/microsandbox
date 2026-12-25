@@ -64,6 +64,7 @@ def main():
         rows.append(row)
         persist()
         print(json.dumps({key: row[key] for key in ("case", "ms", "exit")}), flush=True)
+        # nosec: smoke test assertion
         assert (result.returncode != 0) == fail, row
         return result.stdout.strip()
 
@@ -80,6 +81,7 @@ def main():
         run("restore-" + mode, "create", "--name", name, "--from-snapshot", group, *options)
         actual = run("state-" + mode, "exec", name, "--", "sh", "-ec",
                      "cat /disk-marker; cat /dev/shm/marker")
+        # nosec: smoke test assertion
         assert actual == marker, actual
         run("stop-" + mode, "stop", name)
 
@@ -90,6 +92,7 @@ def main():
         fixtures[name] = (metadata.parent, descriptor)
     required = (("cp1", "cp2") if args.file_only
                 else ("full1", "full2", "full3", "local-child", "experiment"))
+    # nosec: smoke test assertion
     assert all(name in fixtures for name in required), sorted(fixtures)
     ids = [fixtures[name][1]["snapshot_id"] for name in required[:3]]
     archives = [inputs / (name + ".msb") for name in ("full1", "full2", "full3")]
@@ -116,6 +119,7 @@ def main():
                 ids = [fixtures[name][1]["snapshot_id"] for name in required]
             # These are actual disk-only artifacts, not full checkpoints restored with
             # --disk-only: their inherited payloads use the file-archive layer pool.
+            # nosec: smoke test assertion
             assert all(fixtures[name][1]["state"]["kind"] == "file" for name in required)
             first, second = inputs / "cp1.msb", inputs / "cp2.msb"
             run("export-file-base", "snapshot", "save", fixtures["cp1"][0], first,
@@ -124,18 +128,22 @@ def main():
             run("export-file-complete" if args.file_standalone else "export-file-delta",
                 "snapshot", "save", fixtures["cp2"][0], second, *delta_options, source=True)
             inventory = json.loads(subprocess.check_output(["tar", "-xOf", str(second), "archive.json"]))
+            # nosec: smoke test assertion
             assert inventory["completeness"] == ("boot-complete" if args.file_standalone else "dependent")
             report["file_inventory"] = inventory
             if not args.file_standalone:
                 run("missing-file-base-refused", "snapshot", "load", second, "--group", "missing", fail=True)
                 assert members("missing") == []
             run("load-file-reverse", "snapshot", "load", second, first, "--group", "file")
+            # nosec: smoke test assertion
             assert members("file") == sorted(ids)
+            # nosec: smoke test assertion
             assert group_head("file") == ids[1]
             for name in required:
                 run("verify-file-" + name, "snapshot", "verify", "file:" + name)
             run("install-file-base", "snapshot", "load", first, "--group", "automatic")
             run("file-auto-base", "snapshot", "load", second, "--group", "automatic")
+            # nosec: smoke test assertion
             assert group_head("automatic") == ids[1]
             # The surviving member must own the full disk closure after inputs and its
             # installed historical parent disappear, including borrowed archive layers.
@@ -149,6 +157,7 @@ def main():
                 run("restore-file", "create", "--name", name, "--from-snapshot", "file")
                 actual = run("state-file", "exec", name, "--", "sh", "-ec",
                              "cat /disk-marker; test ! -e /dev/shm/marker")
+                # nosec: smoke test assertion
                 assert actual == "two", actual
                 run("stop-file", "stop", name)
             report["status"] = "passed"
@@ -164,6 +173,7 @@ def main():
         run("export-unrelated", "snapshot", "save", fixtures["experiment"][0], unrelated, source=True)
         for index in (1, 2):
             inventory = json.loads(subprocess.check_output(["tar", "-xOf", str(archives[index]), "archive.json"]))
+            # nosec: smoke test assertion
             assert inventory["completeness"] == "dependent", "fixture must omit real dependencies"
             report["delta_" + str(index) + "_inventory"] = inventory
 
@@ -172,8 +182,11 @@ def main():
             # Results correspond to input archive heads; input order does not select the
             # group's head. In reverse order, the final printed path is the oldest member.
             printed_paths = [Path(line) for line in output.splitlines() if line.startswith(str(home))]
+            # nosec: smoke test assertion
             assert [path.name for path in printed_paths] == [ids[index] for index in order]
+            # nosec: smoke test assertion
             assert members(label) == sorted(ids)
+            # nosec: smoke test assertion
             assert group_head(label) == ids[2]
             for name in ("full1", "full2", "full3"):
                 run("verify-" + label + "-" + name, "snapshot", "verify", label + ":" + name)
@@ -186,12 +199,16 @@ def main():
         wildcard_command = (shlex.join([args.binary, "snapshot", "load"]) + " "
                             + shlex.quote(str(wildcard_inputs)) + "/*.msb --group wildcard")
         run("shell-wildcard", wildcard_command, shell=True)
+        # nosec: smoke test assertion
         assert members("wildcard") == sorted(ids)
+        # nosec: smoke test assertion
         assert group_head("wildcard") == ids[2]
 
         run("group-base-install", "snapshot", "load", archives[0], "--group", "automatic")
         run("group-base-auto", "snapshot", "load", archives[2], archives[1], "--group", "automatic")
+        # nosec: smoke test assertion
         assert group_head("automatic") == ids[2]
+        # nosec: smoke test assertion
         assert members("automatic") == sorted(ids)
 
         # A destination is a group-store root, not another archive argument. Automatic
@@ -200,46 +217,59 @@ def main():
         run("alternate-base", "snapshot", "load", archives[0], "--dest", alternate, "--group", "work")
         run("alternate-auto-base", "snapshot", "load", archives[2], archives[1],
             "--dest", alternate, "--group", "work")
+        # nosec: smoke test assertion
         assert json.loads((alternate / "work/group.json").read_text())["head"] == ids[2]
         run("verify-alternate", "snapshot", "verify", alternate / "work" / ids[2])
 
         run("missing-base-refused", "snapshot", "load", archives[2], "--group", "missing", fail=True)
+        # nosec: smoke test assertion
         assert members("missing") == []
         run("unrelated-base-refused", "snapshot", "load", archives[2], "--base", unrelated,
             "--group", "unrelated", fail=True)
+        # nosec: smoke test assertion
         assert members("unrelated") == []
         # A complete external base supplies payloads, not mandatory imported history.
         run("external-base", "snapshot", "load", archives[2], "--base", fixtures["full2"][0],
             "--group", "hole")
+        # nosec: smoke test assertion
         assert members("hole") == [ids[2]]
+        # nosec: smoke test assertion
         assert group_head("hole") == ids[2]
         run("verify-history-hole", "snapshot", "verify", "hole")
 
         run("duplicates", "snapshot", "load", archives[0], archives[0], "--group", "duplicates")
+        # nosec: smoke test assertion
         assert members("duplicates") == [ids[0]]
         run("ambiguous-new", "snapshot", "load", archives[1], branch, archives[0], "--group", "branches")
+        # nosec: smoke test assertion
         assert group_head("branches") is None
+        # nosec: smoke test assertion
         assert len(members("branches")) == 3
         run("headless-restore-refused", "snapshot", "inspect", "branches", fail=True)
         run("explicit-branch-selection", "snapshot", "head", "branches:local-child")
+        # nosec: smoke test assertion
         assert group_head("branches") == fixtures["local-child"][1]["snapshot_id"]
 
         run("ambiguity-base", "snapshot", "load", archives[0], "--group", "retained")
         run("ambiguity-retains", "snapshot", "load", archives[1], branch, "--group", "retained")
+        # nosec: smoke test assertion
         assert group_head("retained") == ids[0]
         run("ambiguous-forced-head-refused", "snapshot", "load", archives[1], branch, archives[0],
             "--group", "rejected", "--set-head", fail=True)
+        # nosec: smoke test assertion
         assert members("rejected") == []
 
         # Delete only this harness's exports, never the retained source fixtures. Loaded
         # snapshots must keep working with their own dependency-complete disk/RAM files.
         for archive in inputs.rglob("*.msb"):
+            # nosec: smoke test assertion
             assert archive.is_file()
             archive.unlink()
         for index in (0, 1):
             run("remove-installed-ancestor-" + str(index), "snapshot", "remove",
                 "reverse:" + ids[index], "--force")
         run("verify-owned-final", "snapshot", "verify", "reverse")
+        # nosec: smoke test assertion
         assert members("reverse") == [ids[2]]
         if args.live:
             restored("eager", "reverse", "three\nram-three")

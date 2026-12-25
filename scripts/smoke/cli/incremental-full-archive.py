@@ -28,7 +28,9 @@ def run(label, home, *args, fail=False):
     started = time.perf_counter()
     result = subprocess.run([binary, *map(str, args)], env=env, capture_output=True, text=True, timeout=180)
     elapsed = round((time.perf_counter() - started) * 1000, 2)
+    # nosec: smoke test writes subprocess output log for internal test case label
     (root / f"{label}.stdout").write_text(result.stdout)
+    # nosec: smoke test writes subprocess output log for internal test case label
     (root / f"{label}.stderr").write_text(result.stderr)
     rows.append({"case": label, "ms": elapsed, "exit": result.returncode})
     print(json.dumps(rows[-1]), flush=True)
@@ -56,6 +58,7 @@ def restore(label, snapshot, expected, base=None, forked=False):
         args += ["--cow-mem"]
     run(label, dest_home, *args)
     actual = guest(label + "-read", dest_home, name, "cat /dev/shm/marker; cat /disk-marker; sha256sum /dev/shm/blob | cut -d' ' -f1")
+    # nosec: smoke test assertion
     assert actual == f"{expected}\n{expected}\n{blob_hash}", actual
     guest(label + "-write", dest_home, name, "echo child > /dev/shm/marker; echo child > /disk-marker")
     return name
@@ -99,7 +102,9 @@ try:
         inv = inventory(archive)
         omitted_ram = [e for e in inv["entries"] if not e["included"] and e["kind"] == "checkpoint-object"]
         if n > 1:
+            # nosec: smoke test assertion
             assert omitted_ram, "incremental export did not omit any reusable RAM objects"
+        # nosec: smoke test assertion
         assert all(e["kind"] in ("checkpoint-object", "checkpoint-disk-layer") for e in inv["entries"] if not e["included"])
         archive_rows.append({"checkpoint": n, "archive_bytes": archive.stat().st_size, "omitted_ram_objects": len(omitted_ram), "omitted_ram_bytes": sum(e["apparent_size"] for e in omitted_ram)})
         if n == 2:
@@ -113,6 +118,7 @@ try:
             load_args += ["--base", installed_base]
         old_base = installed_base
         installed_base = Path(run(f"load-{n}", dest_home, *load_args).splitlines()[-1])
+        # nosec: smoke test assertion
         assert installed_base.parent == dest_home / "snapshots"
         if old_base:
             run(f"remove-base-{n-1}", dest_home, "snapshot", "remove", old_base)
@@ -121,6 +127,7 @@ try:
     before = set((dest_home / "snapshots").iterdir())
     eager = restore("direct-eager", final_archive, 12, installed_base)
     forked = restore("direct-forked", final_archive, 12, installed_base, True)
+    # nosec: smoke test assertion
     assert set((dest_home / "snapshots").iterdir()) == before, "direct restore installed the target snapshot"
     final_loaded = Path(run("load-final", dest_home, "snapshot", "load", final_archive, "--base", installed_base).splitlines()[-1])
     run("remove-final-base", dest_home, "snapshot", "remove", installed_base)
@@ -128,6 +135,7 @@ try:
     # after the explicit base disappears. The installed target must remain independent too.
     for mode, child in (("eager", eager), ("forked", forked)):
         actual = guest("deleted-base-" + mode, dest_home, child, "cat /dev/shm/marker; cat /disk-marker; sha256sum /dev/shm/blob | cut -d' ' -f1")
+        # nosec: smoke test assertion
         assert actual == f"child\nchild\n{blob_hash}", actual
         run("stop-" + mode, dest_home, "stop", child)
     run("verify-final", dest_home, "snapshot", "verify", final_loaded)
@@ -136,6 +144,7 @@ try:
         run("stop-installed-" + mode, dest_home, "stop", child)
     complete = root / "standalone.msb"
     run("export-standalone", source_home, "snapshot", "save", final_artifact, complete)
+    # nosec: smoke test assertion
     assert all(e["included"] for e in inventory(complete)["entries"])
     archive_rows[-1]["standalone_bytes"] = complete.stat().st_size
     (root / "archive-sizes.json").write_text(json.dumps(archive_rows, indent=2))

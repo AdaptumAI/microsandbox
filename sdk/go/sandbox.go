@@ -156,6 +156,7 @@ func prepareSandboxCreateConfig(config *SandboxConfig) error {
 // functions only record paths, since they cannot report a read failure.
 func resolveRegistryCACertPaths(o *SandboxConfig) error {
 	for _, path := range o.RegistryCACertPaths {
+		// nosec: local Go SDK intentionally reads caller-configured host registry CA certificate PEM paths
 		pem, err := os.ReadFile(path)
 		if err != nil {
 			return &Error{Kind: ErrInvalidConfig, Message: fmt.Sprintf("microsandbox: reading registry CA certs %q", path), Cause: err}

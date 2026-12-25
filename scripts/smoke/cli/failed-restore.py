@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import time
 
+# nosec: smoke test assertion
 assert os.environ.get("MSB_TEST_DISPOSABLE_HOME") == "1", "requires an isolated test home"
 binary = os.environ["MSB_PATH"]
 home = Path(os.environ["MSB_HOME"])
@@ -28,12 +29,14 @@ def call(label, *args, expected=0):
     rows.append(dict(case=label, exit=result.returncode, ms=(time.monotonic()-start)*1000,
                      stdout=result.stdout, stderr=result.stderr))
     if expected is not None:
+        # nosec: smoke test assertion
         assert result.returncode == expected, rows[-1]
     return result
 
 def layers():
     root = home / "snapshots" / snapshot
     paths = sorted(p for p in root.rglob('*') if p.is_file() and p.suffix in ('.raw', '.qcow2', '.ext4'))
+    # nosec: smoke test assertion
     assert paths, "fixture must include sealed disk bytes"
     result = {}
     for path in paths:
@@ -52,12 +55,14 @@ try:
     before = layers()
     # Trigger a real host I/O error during memory installation, after child staging
     # and DB insertion. No production test-only failure hook is necessary.
+    # nosec: smoke test assertion
     assert not held.exists()
     if cache.exists():
         cache.rename(held)
     cache.write_bytes(b"intentional isolated test obstruction")
     blocked = True
     failure = call("restore-fails", "create", "--name", child, "--from-snapshot", snapshot, "--cow-mem", expected=None)
+    # nosec: smoke test assertion
     assert failure.returncode != 0
     call("failed-row-exists", "inspect", child)
     cache.unlink()
@@ -69,13 +74,18 @@ try:
                         ("compact", ["modify", child, "--compact"]),
                         ("snapshot", ["snapshot", "create", prefix+'-invalid', "--from-sandbox", child])]:
         refused = call(label + "-refused", *args, expected=None)
+        # nosec: smoke test assertion
         assert refused.returncode != 0 and "incomplete restore" in refused.stderr, rows[-1]
+    # nosec: smoke test assertion
     assert layers() == before, "failed restore or later lifecycle mutated sealed disk bytes"
     call("healthy-restore", "create", "--name", healthy, "--from-snapshot", snapshot, "--cow-mem")
+    # nosec: smoke test assertion
     assert call("healthy-marker", "exec", healthy, "--", "cat", "/dev/shm/restore-marker").stdout.strip() == "preserved"
     call("healthy-stop", "stop", healthy)
     call("healthy-later-start", "start", healthy)
+    # nosec: smoke test assertion
     assert call("healthy-disk-marker", "exec", healthy, "--", "cat", "/restore-disk-marker").stdout.strip() == "disk-preserved"
+    # nosec: smoke test assertion
     assert layers() == before, "ordinary later startup mutated the original sealed snapshot"
     print(json.dumps({"late_failure": "pass", "start_exec_modify_compact_snapshot_refused": "pass", "sealed_bytes": "unchanged", "fresh_restore_and_later_start": "pass"}))
 finally:

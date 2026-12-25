@@ -1,3 +1,4 @@
+# nosec: root user is required for /dev/kvm device access and documented /root/.microsandbox volume mounts
 FROM ubuntu:24.04
 
 LABEL org.opencontainers.image.source="https://github.com/superradcompany/microsandbox"

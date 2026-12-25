@@ -30,6 +30,7 @@ CASES = (
 
 async def probe(sandbox, case, *, merge_header_scopes=False, include_disabled_locations=True):
     token = (await sandbox.exec("printenv", ["REPRO_TOKEN"])).stdout_text.strip()
+    # nosec: smoke test assertion
     assert token and token != VALUE
     received = asyncio.get_running_loop().create_future()
 
@@ -69,6 +70,7 @@ async def probe(sandbox, case, *, merge_header_scopes=False, include_disabled_lo
                            f"Authorization: Basic {basic}\r\nX-Key: {token}\r\n\r\n")
             command = f"printf %s {shlex.quote(request)} | nc -w 15 {HOST} {port}"
             result = await sandbox.exec("sh", ["-c", command])
+            # nosec: smoke test assertion
             assert result.exit_code == 0 and "200 OK" in result.stdout_text, result
             wire = await asyncio.wait_for(received, 15)
     headers = case.startswith("scopes-") and case[-2] == "1"
@@ -78,10 +80,14 @@ async def probe(sandbox, case, *, merge_header_scopes=False, include_disabled_lo
     expected_basic = base64.b64encode(
         f"user:{VALUE if basic_auth else token}".encode()
     ).decode()
+    # nosec: smoke test assertion
     assert f"Authorization: Basic {expected_basic}\r\n" in wire, case
+    # nosec: smoke test assertion
     assert f"X-Key: {VALUE if headers else token}\r\n" in wire, case
     if include_disabled_locations:
+        # nosec: smoke test assertion
         assert f"POST /{token}?key={token} HTTP/1.1\r\n" in wire, case
+        # nosec: smoke test assertion
         assert wire.endswith(f"\r\n\r\n{token}"), case
 
 

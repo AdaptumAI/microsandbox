@@ -18,6 +18,7 @@ import time
 
 binary, agent, firmware, mode = sys.argv[1:5]
 binary, agent, firmware = (str(Path(path).resolve()) for path in (binary, agent, firmware))
+# nosec: smoke test assertion
 assert mode in ("fs", "net")
 root = Path(tempfile.mkdtemp(prefix="cbh-shared-", dir=os.environ.get("CBH_TEST_ROOT"))).resolve()
 # Windows named pipes are machine-wide. Distinct homes alone do not isolate
@@ -98,14 +99,18 @@ try:
             for job in jobs:
                 job.result()
         for name in ("source", "child"):
+            # nosec: smoke test assertion
             assert (workspace / f"{name}.log").read_text().splitlines() == [f"{name}-{i}" for i in range(50)]
         guest("source-overwrite", "source", "printf source > /workspace/overwrite; sync")
+        # nosec: smoke test assertion
         assert (workspace / "overwrite").read_text() == "source"
         guest("child-overwrite", "child", "printf child > /workspace/overwrite; sync")
+        # nosec: smoke test assertion
         assert (workspace / "overwrite").read_text() == "child"
         # Strict admission is not a lifetime lock or a snapshot of the host namespace.
         (workspace / "host-created-after-restore").write_text("host-new\n")
         for name in ("source", "child"):
+            # nosec: smoke test assertion
             assert guest("host-new-visible-" + name, name, "cat /workspace/host-created-after-restore").stdout.strip() == "host-new"
         (workspace / "tracked").write_text("host-changed-after-restore\n")
         for name in ("source", "child"):
@@ -117,8 +122,10 @@ try:
         owned.append("strict-refused")
         refused = run("strict-changed-before-restore", "create", "--name", "strict-refused",
                       "--from-snapshot", "shared:baseline", check=False)
+        # nosec: smoke test assertion
         assert refused.returncode != 0, "strict restore accepted incompatible tracked host state"
         # Preserve the actual diagnostic: refusal must concern external state, not an unrelated failure.
+        # nosec: smoke test assertion
         assert any(word in refused.stderr.lower() for word in ("stale", "changed", "identity", "mount"))
         record(dict(label="shared-fs-contract", concurrent_host_files=True,
                     shared_overwrite=True, post_restore_host_namespace_visible=True,
@@ -164,6 +171,7 @@ try:
         hosts = guest("source-host-aliases", "source", "cat /etc/hosts").stdout
         gateways = {"ipv6" if ":" in line.split()[0] else "ipv4": line.split()[0]
                     for line in hosts.splitlines() if len(line.split()) > 1 and line.split()[1] == "host.microsandbox.internal"}
+        # nosec: smoke test assertion
         assert set(gateways) == {"ipv4", "ipv6"}, "this dual-stack fixture requires both guest address families"
 
         def probe(name):
@@ -171,6 +179,7 @@ try:
                 message = f"probe-{name}-{family}"
                 reply = guest(f"{name}-{family}-reconnect", name,
                               f"printf '{message}\n' | nc -w 3 {address} {port}")
+                # nosec: smoke test assertion
                 assert message in reply.stdout
             guest(name + "-neighbours", name, "ip neigh; ip -6 neigh")
 
@@ -182,10 +191,12 @@ try:
         guest("send-source-after", "source", "exec 3<>/dev/shm/input; printf 'source-after\n' >&3")
         wait_until(lambda: any(message == "source-after" for _, message in messages))
         source_ids = {identity for identity, message in messages if message in ("before", "source-after")}
+        # nosec: smoke test assertion
         assert len(source_ids) == 1, "capture replaced the source's external connection"
         create("child", "--from-snapshot", "network:baseline", "--net-rule", "allow@host")
         guest("send-inherited-child", "child", "exec 3<>/dev/shm/input; printf 'child-old\n' >&3")
         time.sleep(2)
+        # nosec: smoke test assertion
         assert not any(message == "child-old" for _, message in messages), "child unexpectedly reused source connection"
         guest("child-network-state", "child", "ip addr; ip route; ip neigh; cat /etc/hosts")
         new = guest("fresh-child-connection", "child", f"printf 'child-new\n' | nc -w 10 host.microsandbox.internal {port}", check=False)
@@ -203,8 +214,11 @@ try:
         record(dict(label="network-contract", messages=messages,
                     inherited_child_observation_seconds=2,
                     note="No inherited child roundtrip during observation; this does not bound TCP timeout latency."))
+        # nosec: smoke test assertion
         assert new.returncode == 0, "new child TCP connection failed"
+        # nosec: smoke test assertion
         assert "child-new" in new.stdout
+        # nosec: smoke test assertion
         assert any(message == "child-new" and identity not in source_ids for identity, message in messages)
         probe("child")
         create("forked", "--from-snapshot", "network:baseline", "--cow-mem", "--net-rule", "allow@host")
@@ -225,6 +239,7 @@ try:
             probe(name)
         guest("source-after-all-children", "source", "exec 3<>/dev/shm/input; printf 'source-final-again\n' >&3")
         wait_until(lambda: any(message == "source-final-again" for _, message in messages))
+        # nosec: smoke test assertion
         assert all(identity in source_ids for identity, message in messages if message.startswith("source-"))
         record(dict(label="dual-stack-restores-and-branches", messages=messages))
 finally:
@@ -250,6 +265,8 @@ finally:
 
 # Only reached if the actual assertions succeeded; cleanup cannot manufacture
 # a pass after a capture, restore, or reconnect failure.
+# nosec: smoke test assertion
 assert catalog.returncode == 0 and json.loads(catalog.stdout) == [], "owned sandboxes remain after cleanup"
+# nosec: smoke test assertion
 assert not any(item["label"] == "cleanup-needs-attention" for item in records)
 record(dict(label="PASS", mode=mode))

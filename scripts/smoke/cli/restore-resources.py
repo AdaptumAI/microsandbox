@@ -75,30 +75,38 @@ def restore(label, ref, options=(), required=(), rejected=False, cold=False):
     name = child(label)
     r = run('restore', ref, '--name', name, *options, check=False)
     text = r['stdout']+r['stderr']
+    # nosec: smoke test assertion
     assert (r['rc'] != 0) == rejected, r
     for word in required:
+        # nosec: smoke test assertion
         assert word in text, (word, r)
     if rejected:
         # A rejected restore must not create an executable cold-boot substitute.
         probe = run('exec', name, '--', 'true', check=False, timeout=15)
+        # nosec: smoke test assertion
         assert probe['rc'] != 0, probe
     else:
         marker = exec_(name, 'cat /root-marker')
+        # nosec: smoke test assertion
         assert 'root-preserved' in marker['stdout'], marker
         ram = exec_(name, 'cat /dev/shm/marker' if not cold else 'test ! -e /dev/shm/marker')
         if not cold:
+            # nosec: smoke test assertion
             assert 'ram-preserved' in ram['stdout'], ram
         if 'filesystem operations return EIO' in text:
             unavailable = run('exec', name, '--', 'mkdir', '/work/must-not-be-created', check=False)
+            # nosec: smoke test assertion
             assert unavailable['rc'] != 0, unavailable
         if '-v' in options and '/data' in options:
             data = exec_(name, 'cat /data/marker')
+            # nosec: smoke test assertion
             assert 'disk-preserved' in data['stdout'], data
     cleanup(name)
     return dict(restore_seconds=r['seconds'], output=text)
 
 try:
     help_ = run('restore', '--help')
+    # nosec: smoke test assertion
     assert '--allow-missing-resources' in help_['stdout'], 'stale candidate'
     directory = prefix+'-dir'
     disk = prefix+'-disk'
@@ -133,6 +141,7 @@ try:
     absent_mapping = ['-v', absent+':/work', '-v', '/data']
     record('nonexistent-named-default', lambda: restore('absent', archive, absent_mapping, ['filesystem /work'], True))
     record('nonexistent-named-opt-out', lambda: restore('absentallow', archive, absent_mapping+['--allow-missing-resources'], ['warn:', 'EIO']))
+    # nosec: smoke test assertion
     assert not (home/'volumes'/absent).exists(), 'missing named volume was created'
     disk_only_missing = ('mount /work', '--allow-missing-resources')
     record('full-disk-only-missing', lambda: restore('diskonly', archive, ['--disk-only'], disk_only_missing, True))
@@ -179,12 +188,15 @@ try:
     def owned_case():
         name = child('ownedchild')
         r = run('restore', owned_archive, '--name', name)
+        # nosec: smoke test assertion
         assert 'owned-preserved' in exec_(name, 'cat /cache/marker')['stdout']
         exec_(name, 'echo child-private > /cache/marker')
+        # nosec: smoke test assertion
         assert 'owned-preserved' in exec_(owned, 'cat /cache/marker')['stdout']
         cleanup(name)
         return r['seconds']
     record('owned-disk-needs-no-mapping-and-is-private', owned_case)
+    # nosec: smoke test assertion
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive_hash, 'archive changed'
 except Exception:
     record('fixture-setup-or-teardown', lambda: (_ for _ in ()).throw(RuntimeError(traceback.format_exc())))

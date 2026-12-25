@@ -39,6 +39,7 @@ def exec_guest(name, script, label):
 def branch(source, child, label):
     names.append(child)
     run(label, "branch", source, "--name", child)
+    # nosec: smoke test assertion
     assert exec_guest(child, "cat /dev/shm/branch-marker", label + "-ready") == "source"
 
 
@@ -46,6 +47,7 @@ def capture(source, member, label):
     result = run(label, "snapshot", "create", member, "--from-sandbox", source, "--full")
     # A member's bare alias no longer identifies its installed group; use the returned path.
     path = Path(result.stdout.strip().splitlines()[-1])
+    # nosec: smoke test assertion
     assert (path / "snapshot.json").is_file(), path
     return str(path)
 
@@ -69,6 +71,7 @@ def benchmark(source):
             names.append(child)
             run(f"{mode}-restore-{i}", "create", "--name", child, "--from-snapshot", saved_path,
                 *(["--cow-mem"] if mode == "forked" else []))
+            # nosec: smoke test assertion
             assert exec_guest(child, "cat /dev/shm/branch-marker", f"{mode}-ready-{i}") == "source"
             run(f"stop-{mode}-{i}", "stop", child)
     for i in range(5):
@@ -79,6 +82,7 @@ def benchmark(source):
         names.append(child)
         saved_path = capture(source, saved, f"pipeline-capture-{i}")
         run(f"pipeline-restore-{i}", "create", "--name", child, "--from-snapshot", saved_path, "--cow-mem")
+        # nosec: smoke test assertion
         assert exec_guest(child, "cat /dev/shm/branch-marker", f"pipeline-ready-{i}") == "source"
         run(f"stop-pipeline-{i}", "stop", child)
 
@@ -97,27 +101,35 @@ try:
     for i in range(5):
         branch(source, prefix + f"-repeat-{i}", f"repeat-branch-{i}")
     after = set((Path(os.environ["MSB_HOME"]) / "snapshots").glob("*"))
+    # nosec: smoke test assertion
     assert before == after, "direct branch installed a snapshot"
     for path in (Path(os.environ["MSB_HOME"]) / "sandboxes" / source / "runtime" / "checkpoint-store" / "objects").rglob("*"):
         if path.is_file():
+            # nosec: smoke test assertion
             assert path.stat().st_size < 8 * 1024 * 1024, "direct branch emitted a large RAM object"
     refused = run("name-collision", "branch", source, "--name", prefix + "-first", expected=None)
+    # nosec: smoke test assertion
     assert refused.returncode != 0
     child = prefix + "-first"
     exec_guest(child, "echo child > /dev/shm/branch-marker; echo child > /disk-marker", "mutate-child")
+    # nosec: smoke test assertion
     assert exec_guest(source, "cat /dev/shm/branch-marker; cat /disk-marker", "source-isolation") == "source\nsource"
+    # nosec: smoke test assertion
     assert exec_guest(prefix + "-repeat-0", "cat /dev/shm/branch-marker; cat /disk-marker", "sibling-isolation") == "source\nsource"
     # Branch a branch after private writes; capturing its original file would lose these writes.
     grandchild = prefix + "-grandchild"
     names.append(grandchild)
     run("branch-child", "branch", child, "--name", grandchild)
+    # nosec: smoke test assertion
     assert exec_guest(grandchild, "cat /dev/shm/branch-marker; cat /disk-marker", "grandchild-private-writes") == "child\nchild"
     counter = int(exec_guest(grandchild, "cat /dev/shm/branch-counter", "counter-before"))
     time.sleep(0.1)
+    # nosec: smoke test assertion
     assert int(exec_guest(grandchild, "cat /dev/shm/branch-counter", "counter-after")) > counter
     run("pause-source", "pause", source)
     branch(source, prefix + "-paused", "paused-branch")
     rejected = run("source-still-paused", "exec", source, "--", "true", expected=None)
+    # nosec: smoke test assertion
     assert rejected.returncode != 0
     run("resume-source", "resume", source)
     # Compare durable capture+forked-child against the same source and readiness endpoint.
@@ -127,6 +139,7 @@ try:
         name = prefix + f"-restored-{i}"
         names.append(name)
         run(f"forked-restore-{i}", "create", "--name", name, "--from-snapshot", snap_path, "--cow-mem")
+        # nosec: smoke test assertion
         assert exec_guest(name, "cat /dev/shm/branch-marker", f"restore-ready-{i}") == "source"
     if os.environ.get("STACK8_MAINTENANCE") == "1" and not layout.startswith("tmpfs"):
         run("grow-source", "modify", source, "--root-disk", "768M", "--format", "json")
@@ -134,6 +147,7 @@ try:
         branch(source, prefix + "-after-grow", "branch-after-grow")
     run("stop-source", "stop", source)
     run("stop-child", "stop", child)
+    # nosec: smoke test assertion
     assert exec_guest(grandchild, "cat /dev/shm/branch-marker; cat /disk-marker", "survives-source-stop") == "child\nchild"
 finally:
     for name in reversed(names):

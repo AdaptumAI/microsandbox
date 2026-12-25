@@ -58,6 +58,7 @@ class BatchSmoke(smoke.Smoke):
     def verify_output_order(output, names):
         # Completion order may vary; the CLI publishes successful outcomes in input order.
         reported = re.findall(r"Forked\s+(\S+)", output)
+        # nosec: smoke test assertion
         assert reported == names, f"batch outcome order differs: {reported!r}, expected {names!r}"
 
     @contextmanager
@@ -142,6 +143,7 @@ class BatchSmoke(smoke.Smoke):
             expected.update(chunk[:size])
             remaining -= size
         actual = self.guest("verify-heap-" + name, name, "wget -qO- http://127.0.0.1:8080/digest")
+        # nosec: smoke test assertion
         assert actual == expected.hexdigest(), f"full heap differs in {name}"
 
     def state(self, name):
@@ -153,20 +155,27 @@ class BatchSmoke(smoke.Smoke):
 
     def verify_batch(self, names):
         states = [self.state(name) for name in names]
+        # nosec: smoke test assertion
         assert len({state["id"] for state in states}) == 1, "batch captured multiple epochs"
+        # nosec: smoke test assertion
         assert len({state["vm_generation_id"] for state in states}) == len(names), "children reused VM generation identity"
+        # nosec: smoke test assertion
         assert all(len(state["layers"]) == len(states[0]["layers"]) for state in states), "disk chain lengths differ"
         for name, state in zip(names, states):
             owned = self.home / "sandboxes" / name
+            # nosec: smoke test assertion
             assert all(Path(layer["path"]).parent == owned for layer in [*state["layers"], state["writable_head"]])
+            # nosec: smoke test assertion
             assert all(bool(layer.get("integrity_root")) == self.args.integrity for layer in state["layers"])
         if os.name == "posix":
             def identity(path):
                 metadata = os.stat(path)
                 return metadata.st_dev, metadata.st_ino
+            # nosec: smoke test assertion
             assert len({identity(state["layers"][0]["path"]) for state in states}) == 1, "immutable disk base was copied instead of linked"
             heads = {identity(state["writable_head"]["path"]) for state in states}
             sealed = {identity(layer["path"]) for state in states for layer in state["layers"]}
+            # nosec: smoke test assertion
             assert len(heads) == len(names) and heads.isdisjoint(sealed), "children share writable disk storage"
         return states
 
@@ -189,6 +198,7 @@ class BatchSmoke(smoke.Smoke):
             def inject(process, deadline):
                 child = self.home / "sandboxes" / names[0]
                 self.wait_until(process, deadline, child.is_dir, "first-child reservation")
+                # nosec: smoke test assertion
                 assert len(self.captures()) == before, "capture bypassed the lineage barrier"
                 if first:
                     # Capture only writes .branch-restore. Obstructing runtime/scripts fails
@@ -204,24 +214,30 @@ class BatchSmoke(smoke.Smoke):
             _, error = self.observed_batch("first-child-failure" if first else "later-child-failure",
                                             names, inject, *flags, expected_failure=True)
         self.verify_output_order(error, good)
+        # nosec: smoke test assertion
         assert bad + ":" in error and "1 batch children failed" in error, error
+        # nosec: smoke test assertion
         assert len(self.captures()) == before + 1, "failed children recaptured the source"
         if not first:
+            # nosec: smoke test assertion
             assert (self.home / "sandboxes" / bad / "owner-marker").read_text() == "reserved by test competitor"
         self.verify_batch(good)
         for name in good:
             assert self.memory(name) == "aaaaaaaa"
             self.verify_heap(name)
+            # nosec: smoke test assertion
             assert self.guest("partial-disk-" + name, name, "cat /marker") == "original"
             self.stop(name)
         if first:
             statuses = self.statuses()
+            # nosec: smoke test assertion
             assert statuses.get(bad) in (None, "Stopped", "Crashed"), "failed first child remained active"
             if bad in statuses:
                 self.stop(bad)
             else:
                 self.active.remove(bad)
         self.check_status("source", "Running")
+        # nosec: smoke test assertion
         assert not list((self.home / "sandboxes").glob(".branch-batch-*")), "failed batch lease leaked"
 
     def overlap_and_ownership(self, flags):
@@ -240,17 +256,21 @@ class BatchSmoke(smoke.Smoke):
                     self.wait_until(process, deadline,
                                     lambda: all(self.statuses().get(name) == "Running" for name in [names[0], names[2]]),
                                     "third child readiness while the second child is blocked")
+                    # nosec: smoke test assertion
                     assert self.statuses().get(names[1]) is None, "blocked child bypassed its reservation lock"
+                    # nosec: smoke test assertion
                     assert len(self.captures()) == before + 1, "overlap batch captured more than once"
                     states = self.verify_batch([names[0], names[2]])
                     self.report["startup_overlap"] = {"ready": [names[0], names[2]], "blocked": names[1],
                                                       "capture_id": states[0]["id"]}
                     # Source and first-child ownership disappear before owner-b can stage its
                     # disk links or pin RAM. The batch generation must carry it through launch.
+                    # nosec: smoke test assertion
                     assert self.memory("source") == "aaaaaaaa"
                     for name in ["source", names[0]]:
                         self.stop(name)
                         self.run("remove-" + name, "remove", name)
+                    # nosec: smoke test assertion
                     assert self.memory(names[2]) == "aaaaaaaa"
             _, output = self.observed_batch("overlap-source-first-removal", names, observe, *flags)
         self.verify_output_order(output, names)
@@ -258,7 +278,9 @@ class BatchSmoke(smoke.Smoke):
         for name in names[1:]:
             assert self.memory(name) == "aaaaaaaa"
             self.verify_heap(name)
+            # nosec: smoke test assertion
             assert self.guest("ownership-disk-" + name, name, "cat /marker") == "original"
+        # nosec: smoke test assertion
         assert not list((self.home / "sandboxes").glob(".branch-batch-*")), "ownership batch lease leaked"
         self.branch("owner-b", "orphan-grandchild")
         assert self.memory("orphan-grandchild") == "aaaaaaaa"
@@ -281,10 +303,13 @@ class BatchSmoke(smoke.Smoke):
             self.run("reject-names", "branch", "source", "--names", *names, expected_failure=True)
         self.run("reject-both", "branch", "source", "--name", "x", "--names", "y", expected_failure=True)
         self.run("reject-empty", "branch", "source", "--names", expected_failure=True)
+        # nosec: smoke test assertion
         assert not (self.home / "sandboxes" / "x").exists()
+        # nosec: smoke test assertion
         assert not self.captures(), "invalid names mutated the source"
         flags = ["--integrity"] if self.args.integrity else []
         self.batch("source", ["alice", "bob", "carol"], "batch-three", *flags)
+        # nosec: smoke test assertion
         assert len(self.captures()) == 1, "batch captured more than once"
         states = self.verify_batch(["alice", "bob", "carol"])
         self.report["batch_capture_id"] = states[0]["id"]
@@ -293,32 +318,45 @@ class BatchSmoke(smoke.Smoke):
         for name in ["alice", "bob", "carol"]:
             assert self.memory(name) == "aaaaaaaa"
             self.verify_heap(name)
+            # nosec: smoke test assertion
             assert self.guest("disk-" + name, name, "cat /marker") == "original"
+            # nosec: smoke test assertion
             assert self.guest("disk-digest-" + name, name, "sha256sum /data").split()[0] == disk_digest
+        # nosec: smoke test assertion
         assert self.memory("alice", "changed") == "changed_"
         self.verify_heap("alice", b"changed_")
         self.guest("private-disk", "alice", "echo alice > /marker")
         for name in ["source", "bob", "carol"]:
+            # nosec: smoke test assertion
             assert self.memory(name) == "aaaaaaaa"
+            # nosec: smoke test assertion
             assert self.guest("private-check", name, "cat /marker") == "original"
         self.batch("alice", ["grand-a", "grand-b"], "grandchildren", *flags)
         self.verify_batch(["grand-a", "grand-b"])
+        # nosec: smoke test assertion
         assert self.memory("grand-a") == "changed_"
         self.verify_heap("grand-a", b"changed_")
+        # nosec: smoke test assertion
         assert self.guest("grand-disk", "grand-b", "cat /marker") == "alice"
+        # nosec: smoke test assertion
         assert len(self.captures("alice")) == 1, "grandchild batch captured more than once"
         self.run("pause-source", "pause", "source")
         before = len(self.captures())
         self.batch("source", ["paused-a", "paused-b"], "paused-batch", *flags)
+        # nosec: smoke test assertion
         assert len(self.captures()) == before + 1, "paused batch captured more than once"
         self.verify_batch(["paused-a", "paused-b"])
         self.check_status("source", "Paused")
+        # nosec: smoke test assertion
         assert self.memory("paused-b") == "aaaaaaaa"
         self.verify_heap("paused-b")
         self.run("resume-source", "resume", "source")
         self.run("reject-existing", "branch", "source", "--names", "unused", "bob", expected_failure=True)
+        # nosec: smoke test assertion
         assert not (self.home / "sandboxes" / "unused").exists()
+        # nosec: smoke test assertion
         assert set((self.home / "snapshots").rglob("snapshot.json")) == snapshots
+        # nosec: smoke test assertion
         assert not list((self.home / "sandboxes").glob(".branch-batch-*")), "batch lease leaked"
         for name in ["alice", "bob", "carol", "grand-a", "grand-b", "paused-a", "paused-b"]:
             self.stop(name)
@@ -352,11 +390,14 @@ class BatchSmoke(smoke.Smoke):
                 # Exclude report/log writes: both arms measure subprocess completion only.
                 cli_seconds = sum(c["ms"] for c in self.report["commands"][first_command:]) / 1000
                 workflow_seconds = time.perf_counter() - started
+                # nosec: smoke test assertion
                 for name in names: assert self.memory(name) == "aaaaaaaa"
                 ready_seconds = time.perf_counter() - started
                 ids = {self.state(name)["id"] for name in names}
+                # nosec: smoke test assertion
                 assert len(ids) == (1 if mode == "batch" else len(names))
                 cuts = self.captures()[before:]
+                # nosec: smoke test assertion
                 assert len(cuts) == (1 if mode == "batch" else len(names)), "unexpected capture count"
                 pause_us = sum(int(re.search(r"workload_unavailable_us=(\d+)", cut)[1]) for cut in cuts)
                 timings[mode].append({"cli_seconds": cli_seconds, "all_children_respond_seconds": ready_seconds,
@@ -376,8 +417,10 @@ class BatchSmoke(smoke.Smoke):
             for name in ["source", "owner-a"]:
                 self.stop(name)
                 self.run("remove-" + name, "remove", name)
+            # nosec: smoke test assertion
             assert self.memory("owner-b") == "aaaaaaaa"
             self.branch("owner-b", "orphan-grandchild")
+            # nosec: smoke test assertion
             assert self.memory("orphan-grandchild") == "aaaaaaaa"
 
 

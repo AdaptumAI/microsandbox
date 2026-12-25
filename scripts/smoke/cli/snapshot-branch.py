@@ -102,7 +102,9 @@ class Smoke:
             prefix = f"{len(self.report['commands']):03d}-{case}"
             # Preserve replacement characters from partial/invalid timeout output even on
             # Windows hosts whose default text encoding cannot represent them.
+            # nosec: smoke test writes subprocess output log for internal test case label
             (self.logs / f"{prefix}.stdout.log").write_text(stdout, encoding="utf-8")
+            # nosec: smoke test writes subprocess output log for internal test case label
             (self.logs / f"{prefix}.stderr.log").write_text(stderr, encoding="utf-8")
             row = dict(case=case, phase=phase, argv=command[1:], ms=elapsed, exit=code,
                        expected_failure=expected_failure, timed_out=timed_out)

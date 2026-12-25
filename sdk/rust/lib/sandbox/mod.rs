@@ -1597,6 +1597,7 @@ fn select_tty_term(term: Option<&str>) -> String {
 #[cfg(unix)]
 pub(crate) fn terminal_path_for_fd(fd: std::os::fd::RawFd) -> std::io::Result<std::path::PathBuf> {
     let mut buf = [0u8; 1024];
+    // nosec: queries TTY device name into fixed 1024-byte stack buffer via POSIX ttyname_r
     let rc = unsafe { libc::ttyname_r(fd, buf.as_mut_ptr().cast(), buf.len()) };
     if rc != 0 {
         return Err(std::io::Error::from_raw_os_error(rc));
@@ -1637,6 +1638,7 @@ pub(crate) fn open_nonblocking_terminal_input(
 
 #[cfg(unix)]
 pub(crate) fn read_from_fd(fd: std::os::fd::RawFd, buf: &mut [u8]) -> std::io::Result<usize> {
+    // nosec: low-level POSIX read into a valid mutable byte slice
     let n = unsafe { libc::read(fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) };
     if n < 0 {
         Err(std::io::Error::last_os_error())

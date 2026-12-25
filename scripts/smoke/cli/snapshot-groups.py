@@ -34,6 +34,7 @@ def run(label, *args, fail=False):
     rows.append(row)
     print(json.dumps(row), flush=True)
     (root / f"{label}.stdout").write_text(result.stdout)
+    # nosec: smoke test writes subprocess output log for internal test case label
     (root / f"{label}.stderr").write_text(result.stderr)
     if (result.returncode != 0) != fail:
         raise RuntimeError(f"{label}: {result.stderr[-3000:]}")
@@ -65,7 +66,9 @@ def capture(label, source, member, group="work", full=False, fail=False):
         return None
     path = Path(output.splitlines()[-1])
     descriptor = json.loads((path / "snapshot.json").read_text())
+    # nosec: smoke test assertion
     assert path.parent == home / "snapshots" / group, path
+    # nosec: smoke test assertion
     assert path.name == descriptor["snapshot_id"], path
     return path, descriptor
 
@@ -78,20 +81,29 @@ try:
     create("source")
     guest("source-one", "source", "echo one > /disk-marker; echo ram-one > /dev/shm/marker; sync")
     cp1, d1 = capture("capture-cp1", "source", "cp1")
+    # nosec: smoke test assertion
     assert d1["parent"] is None
+    # nosec: smoke test assertion
     assert head("initial-head", "work")["head"] == d1["snapshot_id"]
     guest("source-two", "source", "echo two > /disk-marker; sync")
     cp2, d2 = capture("capture-cp2", "source", "cp2")
+    # nosec: smoke test assertion
     assert d2["parent"] == d1["snapshot_id"]
+    # nosec: smoke test assertion
     assert head("advanced-head", "work")["head"] == d2["snapshot_id"]
 
     create("old-child", "work:cp1")
+    # nosec: smoke test assertion
     assert guest("read-old-child", "old-child", "cat /disk-marker") == "one"
     branch, db = capture("capture-old-child", "old-child", "experiment")
+    # nosec: smoke test assertion
     assert db["parent"] == d1["snapshot_id"]
+    # nosec: smoke test assertion
     assert head("sibling-keeps-head", "work")["head"] == d2["snapshot_id"]
+    # nosec: smoke test assertion
     assert head("select-sibling", "work:experiment")["head"] == db["snapshot_id"]
     create("selected-child", "work")
+    # nosec: smoke test assertion
     assert guest("read-selected-head", "selected-child", "cat /disk-marker") == "one"
     run("stop-selected-child", "stop", "selected-child")
     head("select-cp2", "work:cp2")
@@ -104,8 +116,11 @@ try:
                    for child in ("race-a", "race-b")]
         siblings = [future.result() for future in pending]
     ids = {desc["snapshot_id"] for _, desc in siblings}
+    # nosec: smoke test assertion
     assert all(desc["parent"] == d2["snapshot_id"] for _, desc in siblings)
+    # nosec: smoke test assertion
     assert head("race-head", "work")["head"] in ids
+    # nosec: smoke test assertion
     assert all(path.exists() for path, _ in siblings)
     for name in ("old-child", "race-a", "race-b"):
         run("stop-" + name, "stop", name)
@@ -113,16 +128,20 @@ try:
 
     # Full capture, direct local branch ancestry, and paused-source preservation.
     full1, f1 = capture("capture-full1", "source", "full1", full=True)
+    # nosec: smoke test assertion
     assert f1["parent"] == d2["snapshot_id"]
     names.append("local-child")
     run("local-branch", "branch", "source", "--name", "local-child")
     local_snap, dl = capture("capture-local-child", "local-child", "local-child", full=True)
+    # nosec: smoke test assertion
     assert dl["parent"] == f1["snapshot_id"]
     guest("source-three", "source", "echo three > /disk-marker; echo ram-three > /dev/shm/marker; sync")
     run("pause-source", "pause", "source")
     full2, f2 = capture("capture-paused-full2", "source", "full2", full=True)
+    # nosec: smoke test assertion
     assert f2["parent"] == f1["snapshot_id"]
     run("resume-source", "resume", "source")
+    # nosec: smoke test assertion
     assert guest("source-still-live", "source", "cat /disk-marker") == "three"
     run("stop-local-child", "stop", "local-child")
 
@@ -130,9 +149,12 @@ try:
     before = (full2 / "snapshot.json").read_bytes()
     current = head("head-before-conflict", "work")["head"]
     capture("duplicate-name-refused", "source", "full2", fail=True)
+    # nosec: smoke test assertion
     assert (full2 / "snapshot.json").read_bytes() == before
+    # nosec: smoke test assertion
     assert head("head-after-conflict", "work")["head"] == current
     full3, f3 = capture("capture-after-conflict", "source", "full3", full=True)
+    # nosec: smoke test assertion
     assert f3["parent"] == f2["snapshot_id"]
 
     base_archive = root / "base.msb"
@@ -146,26 +168,33 @@ try:
     run("missing-base" + ("-refused" if dependent else "-not-needed"), "snapshot", "load",
         delta_archive, "--group", "missing", fail=dependent)
     if dependent:
+        # nosec: smoke test assertion
         assert not (home / "snapshots" / "missing").exists()
     imported_base = Path(run("import-base", "snapshot", "load", base_archive,
                              "--group", "received").splitlines()[-1])
     imported_delta = Path(run("import-delta", "snapshot", "load", delta_archive,
                               "--group", "received", "--base", "received:full1").splitlines()[-1])
+    # nosec: smoke test assertion
     assert imported_base.name == f1["snapshot_id"] and imported_delta.name == f2["snapshot_id"]
+    # nosec: smoke test assertion
     assert head("import-advanced-head", "received")["head"] == f2["snapshot_id"]
     run("reimport-old", "snapshot", "load", base_archive, "--group", "received")
+    # nosec: smoke test assertion
     assert head("old-import-kept-head", "received")["head"] == f2["snapshot_id"]
     run("reimport-set-head", "snapshot", "load", base_archive, "--group", "received", "--set-head")
+    # nosec: smoke test assertion
     assert head("old-import-explicit-head", "received")["head"] == f1["snapshot_id"]
     run("head-removal-refused", "snapshot", "remove", "received:full1", "--force", fail=True)
 
     duplicate = Path(run("import-second-group", "snapshot", "load", base_archive).splitlines()[-1])
+    # nosec: smoke test assertion
     assert duplicate.name == imported_base.name and duplicate.parent != imported_base.parent
     run("ambiguous-id-refused", "snapshot", "inspect", f1["snapshot_id"], fail=True)
     run("reindex", "snapshot", "reindex")
     for mode in ("eager", "forked"):
         child = "restored-" + mode
         create(child, "received:full2", forked=mode == "forked")
+        # nosec: smoke test assertion
         assert guest("restored-state-" + mode, child,
                      "cat /disk-marker; cat /dev/shm/marker") == "three\nram-three"
         run("stop-" + child, "stop", child)
@@ -176,7 +205,9 @@ try:
     run("direct-capture", "snapshot", "create", "direct", "--from-sandbox", "source", "--full", "--output", direct)
     assert sorted(str(p) for p in (home / "snapshots").rglob("snapshot.json")) == before_members
     create("direct-restored", str(direct), forked=True)
+    # nosec: smoke test assertion
     assert guest("direct-restored-state", "direct-restored", "cat /dev/shm/marker") == "ram-three"
+    # nosec: smoke test assertion
     assert sorted(str(p) for p in (home / "snapshots").rglob("snapshot.json")) == before_members
     run("stop-direct-restored", "stop", "direct-restored")
     run("stop-source", "stop", "source")
@@ -184,8 +215,10 @@ try:
         capture("stopped-tmpfs-refused", "source", "stopped", fail=True)
     else:
         stopped, stopped_desc = capture("stopped-capture", "source", "stopped")
+        # nosec: smoke test assertion
         assert stopped_desc["parent"] != f3["snapshot_id"], "direct archive did not advance source ancestry"
         create("stopped-restored", "work:stopped")
+        # nosec: smoke test assertion
         assert guest("stopped-restored-state", "stopped-restored", "cat /disk-marker") == "three"
     print(json.dumps({"pass": True, "layout": layout, "commands": len(rows)}), flush=True)
 finally:

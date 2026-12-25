@@ -19,7 +19,9 @@ import time
 
 binary, agent, firmware, sdk_test, preload, init, home_arg = sys.argv[1:]
 home = Path(home_arg).resolve()
+# nosec: smoke test assertion
 assert home.parent.name.startswith("msb-customer-fixes."), "disposable session home required"
+# nosec: smoke test assertion
 assert shutil.disk_usage(home).free >= 800_000_000, "retain build/test disk headroom"
 run_id = str(os.getpid())
 evidence = home / ("stop-activation-" + run_id)
@@ -51,8 +53,10 @@ def run(*args, check=True, timeout=120, environment=None):
 
 
 def create(name, *args):
+    # nosec: smoke test assertion
     assert shutil.disk_usage(home).free >= 600_000_000
     # Refuse name collisions before arming emergency cleanup.
+    # nosec: smoke test assertion
     assert run("inspect", name, "--format", "json", check=False).returncode != 0
     owned.append(name)
     return run("create", "--name", name, "--pull", "never", *args)
@@ -138,23 +142,32 @@ def delayed_stop_case(timed):
     if timed:
         result = run("stop", name, "--timeout", "1", check=False, timeout=10)
         timeout_elapsed = time.monotonic() - start
+        # nosec: smoke test assertion
         assert result.returncode != 0, "one-second stop must time out, not claim completion"
         diagnostic = (result.stdout + result.stderr).lower()
+        # nosec: smoke test assertion
         assert "timed out" in diagnostic and "no kill was requested" in diagnostic
+        # nosec: smoke test assertion
         assert timeout_elapsed < 3, "one-second Stop deadline substantially overran its budget"
         wait_path(markers / "shutdown-requested")
         # The old guest fallback fired at two seconds. Preserve an observation beyond it.
         while time.monotonic() - start < 3.25:
             time.sleep(0.05)
         assert_owned(name)
+        # nosec: smoke test assertion
         assert not (markers / "poweroff").exists()
     run("stop", name, timeout=35)
     assert_released(name)
     elapsed = time.monotonic() - start
+    # nosec: smoke test assertion
     assert elapsed >= 11, "Stop returned before the real guest's delayed poweroff"
+    # nosec: smoke test assertion
     assert (markers / "shutdown-requested").exists()
+    # nosec: smoke test assertion
     assert (markers / "poweroff").exists()
+    # nosec: smoke test assertion
     assert not (markers / "unexpected-sigterm").exists(), "hidden SIGTERM fallback"
+    # nosec: smoke test assertion
     assert not (markers / "reboot-failed").exists()
     run("remove", name)
     owned.remove(name)

@@ -21,6 +21,7 @@ func Bytes() ([]byte, error) {
 			FFIPathEnv,
 		)
 	}
+	// nosec: microsandbox_ffi_path dev build tag intentionally reads local FFI library from MICROSANDBOX_FFI_PATH
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf(

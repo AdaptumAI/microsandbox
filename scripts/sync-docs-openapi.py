@@ -564,6 +564,7 @@ def main() -> None:
             source,
             headers={"User-Agent": "microsandbox-docs-openapi-sync/1.0"},
         )
+        # nosec: developer/CI CLI script intentionally fetches operator-specified HTTPS OpenAPI spec URL
         with urllib.request.urlopen(request) as response:
             spec = json.load(response)
     else:

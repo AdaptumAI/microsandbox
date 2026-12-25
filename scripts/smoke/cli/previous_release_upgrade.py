@@ -41,6 +41,7 @@ def github_request(url: str) -> urllib.request.Request:
 
 def load_json(url: str) -> Any:
     """Load JSON from the GitHub API."""
+    # nosec: smoke script queries hardcoded https://api.github.com/repos/ release API
     with urllib.request.urlopen(github_request(url), timeout=30) as response:
         return json.load(response)
 
@@ -144,6 +145,7 @@ def fixture_environment(binary: Path, home: Path) -> dict[str, str]:
 
 def run_msb(binary: Path, *arguments: str, home: Path | None = None) -> None:
     """Run msb with output hidden unless the command fails."""
+    # nosec: smoke test assertion
     assert home is not None, "smoke commands require an isolated home"
     home.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
