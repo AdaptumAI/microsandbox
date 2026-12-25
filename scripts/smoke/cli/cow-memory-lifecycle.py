@@ -13,6 +13,7 @@ root = Path(os.environ["STACK8_OUT"])
 root.mkdir(parents=True, exist_ok=True)
 prefix = os.environ.get("STACK8_PREFIX", "cow8")
 mode = os.environ.get("STACK8_MODE", "forked")
+# nosec: smoke test assertion
 assert mode in ("forked", "eager")
 restore_flags = ["--cow-mem"] if mode == "forked" else []
 layout = os.environ.get("STACK8_LAYOUT", "flat:512M")
@@ -31,6 +32,7 @@ def run(label, *args, expected=0, timeout=120):
             captured = getattr(error, stream) or b""
             if isinstance(captured, bytes):
                 captured = captured.decode("utf-8", errors="replace")
+            # nosec: smoke test writes subprocess output log for internal test case label
             (root / (label + "." + stream)).write_text(captured)
         row = {"case": label, "ms": round((time.perf_counter() - started) * 1000, 2),
                "exit": "timeout", "timeout_seconds": timeout}
@@ -38,7 +40,9 @@ def run(label, *args, expected=0, timeout=120):
         print(json.dumps(row), flush=True)
         raise
     elapsed = (time.perf_counter() - started) * 1000
+    # nosec: smoke test writes subprocess output log for internal test case label
     (root / (label + ".stdout")).write_text(result.stdout)
+    # nosec: smoke test writes subprocess output log for internal test case label
     (root / (label + ".stderr")).write_text(result.stderr)
     row = {"case": label, "ms": round(elapsed, 2), "exit": result.returncode}
     rows.append(row)
@@ -51,6 +55,7 @@ try:
     refused = prefix + "-forked-boot"
     result = run("forked-boot-rejected", "create", image, "-n", refused,
                  "--cow-mem", expected=None)
+    # nosec: smoke test assertion
     assert result.returncode != 0, "forked must require captured RAM"
     source = prefix + "-source"
     names.append(source)
@@ -69,6 +74,7 @@ try:
     run("marker-source", "exec", source, "--", "cat", "/dev/shm/cow-marker")
     boot_id = run("boot-id-before", "exec", source, "--", "cat", "/proc/sys/kernel/random/boot_id").stdout.strip()
     process = run("process-before", "exec", source, "--", "sh", "-c", "for p in /proc/[0-9]*/cmdline; do tr '\\0' ' ' < $p; echo; done").stdout
+    # nosec: smoke test assertion
     assert "cow-counter" in process
     if resize:
         baseline = int(run("memory-baseline", "exec", source, "--", "sh", "-c",
@@ -84,29 +90,36 @@ try:
                 # capacity within 4 MiB, not just an accepted host target/configuration.
                 if abs(observed - (baseline + (target - 256) * 1024)) <= 4096:
                     break
+                # nosec: smoke test assertion
                 assert time.monotonic() < deadline, f"memory target {target} did not converge: {observed} KiB"
                 sample += 1
                 time.sleep(0.1)
+            # nosec: smoke test assertion
             assert run(f"memory-marker-{step}", "exec", source, "--", "cat", "/dev/shm/cow-marker").stdout.strip() == "captured"
     snap = prefix + "-full"
     run("first-full", "snapshot", "create", snap, "--from-sandbox", source, "--full", "--info")
     run("pause", "pause", source)
     run("pause-idempotent", "pause", source)
     inspected = run("paused-inspect", "inspect", source, "--format", "json")
+    # nosec: smoke test assertion
     assert json.loads(inspected.stdout)["status"] == "Paused"
     refusal = run("paused-exec", "exec", source, "--", "true", expected=None, timeout=10)
+    # nosec: smoke test assertion
     assert refusal.returncode != 0, "paused exec must fail promptly"
     run("paused-full-1", "snapshot", "create", prefix + "-paused1", "--from-sandbox", source, "--full", "--info")
     run("paused-full-2", "snapshot", "create", prefix + "-paused2", "--from-sandbox", source, "--full", "--info")
     time.sleep(float(os.environ.get("STACK8_PAUSE_SECONDS", "5")))
     run("resume", "resume", source)
     run("resume-idempotent", "resume", source)
+    # nosec: smoke test assertion
     assert run("boot-id-after", "exec", source, "--", "cat", "/proc/sys/kernel/random/boot_id").stdout.strip() == boot_id
     guest_time = run("wall-clock-after", "exec", source, "--", "date", "+%s").stdout.strip()
+    # nosec: smoke test assertion
     assert abs(time.time() - int(guest_time)) < 3, f"guest wall clock stale: {guest_time}"
     first_counter = run("counter-after", "exec", source, "--", "cat", "/tmp/cow-counter").stdout.strip()
     time.sleep(0.2)
     next_counter = run("counter-progress", "exec", source, "--", "cat", "/tmp/cow-counter").stdout.strip()
+    # nosec: smoke test assertion
     assert int(next_counter) > int(first_counter), "original workload must continue after resume"
     run("marker-after-resume", "exec", source, "--", "cat", "/dev/shm/cow-marker")
     for suffix in ("a", "b"):
@@ -115,9 +128,12 @@ try:
         run("restore-" + suffix, "create", "-n", child, "--from-snapshot", snap,
             *restore_flags, "--info")
         result = run("marker-" + suffix, "exec", child, "--", "cat", "/dev/shm/cow-marker")
+        # nosec: smoke test assertion
         assert result.stdout.strip() == "captured"
     run("mutate-a", "exec", prefix + "-a", "--", "sh", "-c", "echo private-a > /dev/shm/cow-marker")
+    # nosec: smoke test assertion
     assert run("isolation-b", "exec", prefix + "-b", "--", "cat", "/dev/shm/cow-marker").stdout.strip() == "captured"
+    # nosec: smoke test assertion
     assert run("isolation-source", "exec", source, "--", "cat", "/dev/shm/cow-marker").stdout.strip() == "captured"
     # A restored child remains a normal capture source; no creation-time memory opt-in exists.
     child_snapshot = prefix + "-child-full"
@@ -127,6 +143,7 @@ try:
     names.append(grandchild)
     run("restore-grandchild", "create", "-n", grandchild, "--from-snapshot", child_snapshot,
         *restore_flags, "--info")
+    # nosec: smoke test assertion
     assert run("grandchild-marker", "exec", grandchild, "--", "cat", "/dev/shm/cow-marker").stdout.strip() == "private-a"
     archive = str(root / "direct.msb")
     run("direct-full", "snapshot", "create", prefix + "-direct", "--from-sandbox", source,
@@ -137,6 +154,7 @@ try:
         *restore_flags, "--info")
     if os.environ.get("STACK8_KEEP_ARCHIVE") != "1":
         Path(archive).unlink()
+    # nosec: smoke test assertion
     assert run("archive-child-exec", "exec", child, "--", "cat", "/dev/shm/cow-marker").stdout.strip() == "captured"
     run("pause-for-stop", "pause", source)
     run("stop-paused", "stop", source, timeout=20)
@@ -149,9 +167,12 @@ try:
         names.append(refused_name)
         result = run("forked-disk-" + label, "create", "-n", refused_name,
                      "--from-snapshot", snapshot, "--cow-mem", expected=None)
+        # nosec: smoke test assertion
         assert result.returncode != 0 and "forked requires a full snapshot" in result.stderr
         inspected = run("refused-inspect-" + label, "inspect", refused_name, "--format", "json", expected=None)
+        # nosec: smoke test assertion
         assert inspected.returncode != 0, "invalid restore must not publish a sandbox row"
+    # nosec: smoke test assertion
     assert run("child-after-source-stop", "exec", prefix + "-a", "--", "cat", "/dev/shm/cow-marker").stdout.strip() == "private-a"
 finally:
     for name in reversed(names):

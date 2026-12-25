@@ -182,8 +182,10 @@ impl JsSnapshot {
     ) -> Result<JsSnapshotHandle> {
         let dest = dest.map(PathBuf::from);
         let h = if let Some(base) = base {
+            // nosec: local Node SDK Snapshot.load intentionally accepts a caller-specified host archive path
             RustSnapshot::load_with_base(&PathBuf::from(archive), dest.as_deref(), &base).await
         } else {
+            // nosec: local Node SDK Snapshot.load intentionally accepts a caller-specified host archive path
             RustSnapshot::load(&PathBuf::from(archive), dest.as_deref()).await
         }
         .map_err(to_napi_error)?;
@@ -197,6 +199,7 @@ impl JsSnapshot {
     ) -> Result<JsSnapshotHandle> {
         let opts = opts.unwrap_or_default();
         let h = RustSnapshot::load_with_options(
+            // nosec: local Node SDK Snapshot.loadWithOptions intentionally accepts a caller-specified host archive path
             &PathBuf::from(archive),
             RustLoadOpts {
                 dest: opts.dest.map(PathBuf::from),
@@ -440,6 +443,7 @@ impl JsSnapshot {
     /// Walk `dir` and parse each snapshot artifact within it.
     #[napi(js_name = "listDir")]
     pub async fn list_dir(dir: String) -> Result<Vec<JsSnapshot>> {
+        // nosec: local Node SDK Snapshot.listDir intentionally accepts a caller-specified host directory path
         let snapshots = RustSnapshot::list_dir(PathBuf::from(dir))
             .await
             .map_err(to_napi_error)?;
@@ -460,6 +464,7 @@ impl JsSnapshot {
     /// Bundle a snapshot into a `.tar.zst` archive.
     #[napi]
     pub async fn save(name_or_path: String, out: String, opts: Option<JsSaveOpts>) -> Result<()> {
+        // nosec: local Node SDK Snapshot.save intentionally accepts a caller-specified host output archive path
         RustSnapshot::save(&name_or_path, &PathBuf::from(out), save_opts_to_rust(opts)?)
             .await
             .map_err(to_napi_error)
@@ -470,6 +475,7 @@ impl JsSnapshot {
     pub async fn save_to(&self, out: String, opts: Option<JsSaveOpts>) -> Result<()> {
         let snapshot = self.inner.clone();
         snapshot
+            // nosec: local Node SDK Snapshot.saveTo intentionally accepts a caller-specified host output archive path
             .save_to(&PathBuf::from(out), save_opts_to_rust(opts)?)
             .await
             .map_err(to_napi_error)
@@ -665,6 +671,7 @@ impl JsSnapshotHandle {
     pub async fn save_to(&self, out: String, opts: Option<JsSaveOpts>) -> Result<()> {
         let handle = self.inner.clone();
         handle
+            // nosec: local Node SDK SnapshotHandle.saveTo intentionally accepts a caller-specified host output archive path
             .save_to(&PathBuf::from(out), save_opts_to_rust(opts)?)
             .await
             .map_err(to_napi_error)

@@ -46,6 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           submodules: true
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
@@ -122,9 +123,11 @@ jobs:
         run: codesign --entitlements msb-entitlements.plist --force -s - build/msb
 
       - name: Smoke test installed runtime discovery
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           python3 scripts/smoke/cli/runtime-discovery.py \
-            --msb build/msb --libkrunfw build/${{ inputs.libkrunfw_file }}
+            --msb build/msb --libkrunfw "build/$LIBKRUNFW_FILE"
 
       - name: Upload runtime artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -141,6 +144,8 @@ jobs:
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:
@@ -163,9 +168,11 @@ jobs:
 
       - name: Check agentd (Linux)
         if: inputs.os == 'linux'
+        env:
+          AGENTD_TARGET: ${{ inputs.agentd_target }}
         run: |
-          rustup target add --toolchain stable ${{ inputs.agentd_target }}
-          cargo +stable clippy --manifest-path crates/agentd/Cargo.toml --target ${{ inputs.agentd_target }} -- -D warnings
+          rustup target add --toolchain stable "$AGENTD_TARGET"
+          cargo +stable clippy --manifest-path crates/agentd/Cargo.toml --target "$AGENTD_TARGET" -- -D warnings
 
       - name: Set up mold (Linux host link)
         if: inputs.os == 'linux'
@@ -183,6 +190,8 @@ jobs:
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
         with:
@@ -218,6 +227,8 @@ jobs:
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
         with:
@@ -239,17 +250,20 @@ jobs:
         if: inputs.os == 'linux'
         uses: rui314/setup-mold@10ca16bf91dc22e05ebdc935cad9c75ea248f621 # 2.41.0
       - name: Stage runtime bundle
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
+          TARGET_OS: ${{ inputs.os }}
         run: |
           mkdir -p sdk/python/microsandbox/_bundled/bin sdk/python/microsandbox/_bundled/lib
           # Match the release wheel after artifact download strips executable bits.
           install -m 755 build/msb sdk/python/microsandbox/_bundled/bin/msb
-          install -m 644 build/${{ inputs.libkrunfw_file }} sdk/python/microsandbox/_bundled/lib/
+          install -m 644 "build/$LIBKRUNFW_FILE" sdk/python/microsandbox/_bundled/lib/
           cd sdk/python/microsandbox/_bundled/lib
-          if [ "${{ inputs.os }}" = "darwin" ]; then
-            ln -sf ${{ inputs.libkrunfw_file }} libkrunfw.dylib
+          if [ "$TARGET_OS" = "darwin" ]; then
+            ln -sf "$LIBKRUNFW_FILE" libkrunfw.dylib
           else
-            ln -sf ${{ inputs.libkrunfw_file }} libkrunfw.so.${{ env.LIBKRUNFW_ABI }}
-            ln -sf libkrunfw.so.${{ env.LIBKRUNFW_ABI }} libkrunfw.so
+            ln -sf "$LIBKRUNFW_FILE" "libkrunfw.so.$LIBKRUNFW_ABI"
+            ln -sf "libkrunfw.so.$LIBKRUNFW_ABI" libkrunfw.so
           fi
       - name: Build and test Python SDK
         working-directory: sdk/python
@@ -269,6 +283,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: stable

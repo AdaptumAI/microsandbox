@@ -27,7 +27,7 @@ For the full API reference and longer guides, use Go docs and the microsandbox d
 
 ## Requirements
 
-- Go 1.22+
+- Go 1.26+
 - CGO enabled and a C compiler/toolchain available
 - Linux with KVM, macOS with Apple Silicon, or Windows 11 with WHP enabled
 

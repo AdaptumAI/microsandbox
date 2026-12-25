@@ -75,7 +75,9 @@ def main():
         legacy = json.loads(saved_legacy)
         sources = {mount["guest"]: mount["host"] for mount in legacy["mounts"]
                    if mount["type"] == "Bind"}
+        # nosec: smoke test assertion
         assert not Path(sources["/workspace"]).is_absolute(), sources
+        # nosec: smoke test assertion
         assert not Path(sources["/config.txt"]).is_absolute(), sources
         run("create", "alpine:3.21", "--name", name,
             "--mount-dir", "./work:/workspace", "--mount-file", "./config.txt:/config.txt")
@@ -85,11 +87,14 @@ def main():
         for config_key in ["config", "active_config"]:
             sources = {mount["guest"]: mount["host"]
                        for mount in inspected[config_key]["mounts"] if mount["type"] == "Bind"}
+            # nosec: smoke test assertion
             assert sources["/workspace"] == str(first / "work"), inspected
+            # nosec: smoke test assertion
             assert sources["/config.txt"] == str(first / "config.txt"), inspected
         run("stop", name)
         result = run("exec", name, "--", "sh", "-c",
                      "cat /workspace/marker; echo; cat /config.txt", cwd=second)
+        # nosec: smoke test assertion
         assert result.stdout.strip() == "original\noriginal-file", result
 
         # If the original source disappears, startup must fail rather than use
@@ -98,7 +103,9 @@ def main():
         (first / "work").rename(first / "held")
         try:
             result = run("exec", name, "--", "cat", "/workspace/marker", cwd=second, check=False)
+            # nosec: smoke test assertion
             assert result.returncode != 0, result
+            # nosec: smoke test assertion
             assert "wrong" not in result.stdout, result
         finally:
             (first / "held").rename(first / "work")
@@ -106,13 +113,17 @@ def main():
             result = run("exec", legacy_name, "--", "sh", "-c",
                          "cat /workspace/marker; echo; cat /config.txt; echo; cat /legacy-data",
                          cwd=directory)
+            # nosec: smoke test assertion
             assert result.stdout.strip() == f"{marker}\n{marker}-file\nretained", result
             run("stop", legacy_name, cwd=directory)
             with sqlite3.connect(home / "db" / "msb.db") as db:
                 stored = db.execute("SELECT config FROM sandbox WHERE name = ?",
                                     (legacy_name,)).fetchone()[0]
+            # nosec: smoke test assertion
             assert stored == saved_legacy, (stored, saved_legacy)
+        # nosec: smoke test assertion
         assert (first / "work" / "marker").read_text() == "original"
+        # nosec: smoke test assertion
         assert (second / "work" / "marker").read_text() == "wrong"
         print("PASS: new paths stay anchored; old saved paths and guest data retain legacy behavior")
     finally:

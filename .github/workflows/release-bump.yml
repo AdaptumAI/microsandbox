@@ -13,9 +13,7 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 env:
   CARGO_TERM_COLOR: always
@@ -28,12 +26,18 @@ jobs:
   bump:
     name: Bump and open release PR
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Validate semver
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${{ inputs.version }}"
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::version must be semver (X.Y.Z or X.Y.Z-prerelease), got: $VERSION"
             exit 1
@@ -51,7 +55,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libcap-ng-dev musl-tools
 
       - name: Bump manifests
-        run: ./scripts/bump-version.sh "${{ inputs.version }}"
+        env:
+          VERSION: ${{ inputs.version }}
+        run: ./scripts/bump-version.sh "$VERSION"
 
       - name: Build agentd for local cargo checks
         run: |

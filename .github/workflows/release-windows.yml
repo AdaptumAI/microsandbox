@@ -80,6 +80,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Only Windows needs libkrunfw's MSVC helpers. Avoid initializing the
       # unrelated MCP and skills submodules in every release lane.
@@ -111,13 +113,16 @@ jobs:
 
       - name: Build libkrunfw.dll
         shell: pwsh
+        env:
+          VS_ARCH: ${{ inputs.vs_arch }}
+          VS_HOST_ARCH: ${{ inputs.vs_host_arch }}
         run: |
           $ErrorActionPreference = "Stop"
           & .\vendor\libkrunfw\scripts\build-windows.ps1 `
             -SkipKernelBundle `
-            -AbiVersion ${{ env.LIBKRUNFW_ABI }} `
-            -Architecture ${{ inputs.vs_arch }} `
-            -HostArchitecture ${{ inputs.vs_host_arch }} `
+            -AbiVersion $env:LIBKRUNFW_ABI `
+            -Architecture $env:VS_ARCH `
+            -HostArchitecture $env:VS_HOST_ARCH `
             -Output libkrunfw.dll `
             -ImportLibrary libkrunfw.lib
           New-Item -ItemType Directory -Force -Path build | Out-Null
@@ -127,12 +132,15 @@ jobs:
         shell: pwsh
         env:
           RUSTFLAGS: -C target-feature=+crt-static
+          VS_ARCH: ${{ inputs.vs_arch }}
+          VS_HOST_ARCH: ${{ inputs.vs_host_arch }}
+          RUST_TARGET: ${{ inputs.rust_target }}
         run: |
           $ErrorActionPreference = "Stop"
           . "$env:GITHUB_WORKSPACE\vendor\libkrunfw\scripts\msvc-env.ps1"
-          Set-MsvcEnvironment -Architecture ${{ inputs.vs_arch }} -HostArchitecture ${{ inputs.vs_host_arch }}
-          cargo build --release --no-default-features --features embed-binaries,net,ssh -p microsandbox-cli --target ${{ inputs.rust_target }}
-          Copy-Item target\${{ inputs.rust_target }}\release\msb.exe build\msb.exe -Force
+          Set-MsvcEnvironment -Architecture $env:VS_ARCH -HostArchitecture $env:VS_HOST_ARCH
+          cargo build --release --no-default-features --features embed-binaries,net,ssh -p microsandbox-cli --target $env:RUST_TARGET
+          Copy-Item "target\$env:RUST_TARGET\release\msb.exe" build\msb.exe -Force
           & build\msb.exe --version
 
       - name: Smoke test installed runtime discovery
@@ -155,6 +163,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Checkout libkrunfw build helpers
         shell: pwsh
@@ -174,11 +184,14 @@ jobs:
         shell: pwsh
         env:
           RUSTFLAGS: -C target-feature=+crt-static
+          VS_ARCH: ${{ inputs.vs_arch }}
+          VS_HOST_ARCH: ${{ inputs.vs_host_arch }}
+          RUST_TARGET: ${{ inputs.rust_target }}
         run: |
           $ErrorActionPreference = "Stop"
           . "$env:GITHUB_WORKSPACE\vendor\libkrunfw\scripts\msvc-env.ps1"
-          Set-MsvcEnvironment -Architecture ${{ inputs.vs_arch }} -HostArchitecture ${{ inputs.vs_host_arch }}
-          cargo build --release -p microsandbox-metrics-collector --target ${{ inputs.rust_target }}
+          Set-MsvcEnvironment -Architecture $env:VS_ARCH -HostArchitecture $env:VS_HOST_ARCH
+          cargo build --release -p microsandbox-metrics-collector --target $env:RUST_TARGET
 
       - name: Upload metrics artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -194,6 +207,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Checkout libkrunfw build helpers
         shell: pwsh
@@ -219,11 +234,14 @@ jobs:
         shell: pwsh
         env:
           RUSTFLAGS: -C target-feature=+crt-static
+          VS_ARCH: ${{ inputs.vs_arch }}
+          VS_HOST_ARCH: ${{ inputs.vs_host_arch }}
+          RUST_TARGET: ${{ inputs.rust_target }}
         run: |
           $ErrorActionPreference = "Stop"
           . "$env:GITHUB_WORKSPACE\vendor\libkrunfw\scripts\msvc-env.ps1"
-          Set-MsvcEnvironment -Architecture ${{ inputs.vs_arch }} -HostArchitecture ${{ inputs.vs_host_arch }}
-          cargo build --release -p microsandbox-go --target ${{ inputs.rust_target }}
+          Set-MsvcEnvironment -Architecture $env:VS_ARCH -HostArchitecture $env:VS_HOST_ARCH
+          cargo build --release -p microsandbox-go --target $env:RUST_TARGET
 
       - name: Upload Go FFI artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -239,6 +257,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Checkout libkrunfw build helpers
         shell: pwsh
@@ -269,19 +289,25 @@ jobs:
       - name: Build Node native binding
         shell: pwsh
         working-directory: sdk/node-ts
+        env:
+          VS_ARCH: ${{ inputs.vs_arch }}
+          VS_HOST_ARCH: ${{ inputs.vs_host_arch }}
+          NAPI_TARGET: ${{ inputs.napi_target }}
         run: |
           $ErrorActionPreference = "Stop"
           . "$env:GITHUB_WORKSPACE\vendor\libkrunfw\scripts\msvc-env.ps1"
-          Set-MsvcEnvironment -Architecture ${{ inputs.vs_arch }} -HostArchitecture ${{ inputs.vs_host_arch }}
+          Set-MsvcEnvironment -Architecture $env:VS_ARCH -HostArchitecture $env:VS_HOST_ARCH
           node scripts/prune-platform-optional-deps.mjs
           npm ci
-          npm run build:native -- --target ${{ inputs.napi_target }}
+          npm run build:native -- --target $env:NAPI_TARGET
           node -e "require('./native/index.cjs')"
 
       - name: Prepare Node platform package
         shell: pwsh
         working-directory: sdk/node-ts
-        run: node scripts/prepare-platform-package.mjs ${{ inputs.npm_dir }}
+        env:
+          NPM_DIR: ${{ inputs.npm_dir }}
+        run: node scripts/prepare-platform-package.mjs $env:NPM_DIR
 
       - name: Upload Node SDK artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -303,6 +329,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:
@@ -367,17 +395,23 @@ jobs:
           path: bundle/go/
 
       - name: Stage platform artifacts
+        env:
+          TARGET: ${{ inputs.target }}
+          MSB_ASSET: ${{ inputs.msb_asset }}
+          METRICS_ASSET: ${{ inputs.metrics_asset }}
+          LIBKRUNFW_ASSET: ${{ inputs.libkrunfw_asset }}
+          GO_BUNDLE_NAME: ${{ inputs.go_bundle_name }}
         run: |
           set -euo pipefail
           mkdir -p artifacts bundle/archive
-          cp bundle/runtime/msb.exe artifacts/${{ inputs.msb_asset }}
-          cp bundle/metrics/msb-metrics.exe artifacts/${{ inputs.metrics_asset }}
-          cp bundle/runtime/libkrunfw.dll artifacts/${{ inputs.libkrunfw_asset }}
+          cp bundle/runtime/msb.exe "artifacts/$MSB_ASSET"
+          cp bundle/metrics/msb-metrics.exe "artifacts/$METRICS_ASSET"
+          cp bundle/runtime/libkrunfw.dll "artifacts/$LIBKRUNFW_ASSET"
           cp bundle/runtime/msb.exe bundle/archive/msb.exe
           cp bundle/runtime/libkrunfw.dll bundle/archive/libkrunfw.dll
-          (cd bundle/archive && zip -q ../../artifacts/microsandbox-${{ inputs.target }}.zip msb.exe libkrunfw.dll)
-          tar -czf artifacts/microsandbox-${{ inputs.target }}.tar.gz -C bundle/archive msb.exe libkrunfw.dll
-          cp bundle/go/microsandbox_go_ffi.dll artifacts/${{ inputs.go_bundle_name }}
+          (cd bundle/archive && zip -q "../../artifacts/microsandbox-$TARGET.zip" msb.exe libkrunfw.dll)
+          tar -czf "artifacts/microsandbox-$TARGET.tar.gz" -C bundle/archive msb.exe libkrunfw.dll
+          cp bundle/go/microsandbox_go_ffi.dll "artifacts/$GO_BUNDLE_NAME"
 
       - name: Upload platform artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

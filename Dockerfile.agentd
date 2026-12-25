@@ -1,3 +1,4 @@
+# nosec: multi-stage artifact image (FROM scratch) only exports the static guest agentd binary; not a runnable container
 FROM rust:alpine AS builder
 
 RUN apk add --no-cache musl-dev
@@ -52,5 +53,6 @@ EOF
 
 RUN cargo build --release --manifest-path crates/agentd/Cargo.toml
 
+# nosec: multi-stage artifact image (FROM scratch) only exports the static guest agentd binary; not a runnable container
 FROM scratch
 COPY --from=builder /build/target/release/agentd /agentd

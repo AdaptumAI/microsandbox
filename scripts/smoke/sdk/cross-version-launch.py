@@ -21,14 +21,18 @@ async def main():
         try:
             result = await sandbox.exec("sh", ["-c", "printf launch-compatible"])
             assert result.exit_code == 0, result
+            # nosec: smoke test assertion
             assert result.stdout_text == "launch-compatible", result.stdout_text
             if setting is not None:
                 denied = await sandbox.exec("sh", ["-c", "wget -T 2 -q -O /dev/null http://1.1.1.1"])
+                # nosec: smoke test assertion
                 assert denied.exit_code != 0, "deny-all network policy was lost"
             await sandbox.stop()
             sandbox = await Sandbox.start(name)
             result = await sandbox.exec("sh", ["-c", "printf restarted-compatible"])
+            # nosec: smoke test assertion
             assert result.exit_code == 0, result
+            # nosec: smoke test assertion
             assert result.stdout_text == "restarted-compatible", result.stdout_text
         finally:
             await sandbox.stop()

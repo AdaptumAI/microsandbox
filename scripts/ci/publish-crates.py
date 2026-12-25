@@ -128,6 +128,7 @@ def dependency_waves(packages: dict[str, Package]) -> list[list[Package]]:
 def request_json(url: str) -> dict[str, object] | None:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
+        # nosec: CI script queries hardcoded https://crates.io/api/v1/crates/ endpoint for workspace crate metadata
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.load(response)
     except urllib.error.HTTPError as error:
@@ -172,6 +173,7 @@ def version_is_indexed(package: Package) -> bool:
         headers={"User-Agent": USER_AGENT},
     )
     try:
+        # nosec: CI script queries hardcoded https://index.crates.io/ sparse index for workspace crate names
         with urllib.request.urlopen(request, timeout=30) as response:
             for line in response:
                 if json.loads(line)["vers"] == package.version:

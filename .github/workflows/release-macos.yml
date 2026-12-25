@@ -77,6 +77,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -104,20 +106,24 @@ jobs:
 
       - name: Stage libkrunfw (Linux)
         if: inputs.os == 'linux'
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           mkdir -p build
-          cp firmware/${{ inputs.libkrunfw_file }} build/
+          cp "firmware/$LIBKRUNFW_FILE" build/
           cd build
-          ln -sf ${{ inputs.libkrunfw_file }} libkrunfw.so.${{ env.LIBKRUNFW_ABI }}
-          ln -sf libkrunfw.so.${{ env.LIBKRUNFW_ABI }} libkrunfw.so
+          ln -sf "$LIBKRUNFW_FILE" "libkrunfw.so.$LIBKRUNFW_ABI"
+          ln -sf "libkrunfw.so.$LIBKRUNFW_ABI" libkrunfw.so
 
       - name: Build libkrunfw (macOS)
         if: inputs.os == 'darwin'
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           mkdir -p build
-          cc -fPIC -DABI_VERSION=${{ env.LIBKRUNFW_ABI }} -shared \
-            -o build/${{ inputs.libkrunfw_file }} firmware/kernel.c
-          ln -sf ${{ inputs.libkrunfw_file }} build/libkrunfw.dylib
+          cc -fPIC "-DABI_VERSION=$LIBKRUNFW_ABI" -shared \
+            -o "build/$LIBKRUNFW_FILE" firmware/kernel.c
+          ln -sf "$LIBKRUNFW_FILE" build/libkrunfw.dylib
 
       - name: Build msb
         run: |
@@ -132,9 +138,11 @@ jobs:
         run: build/msb --version
 
       - name: Smoke test installed runtime discovery
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           python3 scripts/smoke/cli/runtime-discovery.py \
-            --msb build/msb --libkrunfw build/${{ inputs.libkrunfw_file }}
+            --msb build/msb --libkrunfw "build/$LIBKRUNFW_FILE"
 
       - name: Upload runtime artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -155,6 +163,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -181,6 +191,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -217,6 +229,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -244,15 +258,19 @@ jobs:
 
       - name: Build Node native binding
         working-directory: sdk/node-ts
+        env:
+          NAPI_TARGET: ${{ inputs.napi_target }}
         run: |
           node scripts/prune-platform-optional-deps.mjs
           npm ci
-          npm run build:native -- --target ${{ inputs.napi_target }}
+          npm run build:native -- --target "$NAPI_TARGET"
           node -e 'require("./native/index.cjs")'
 
       - name: Prepare Node platform package
         working-directory: sdk/node-ts
-        run: node scripts/prepare-platform-package.mjs ${{ inputs.npm_dir }}
+        env:
+          NPM_DIR: ${{ inputs.npm_dir }}
+        run: node scripts/prepare-platform-package.mjs "$NPM_DIR"
 
       - name: Upload Node SDK artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -274,6 +292,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -294,12 +314,14 @@ jobs:
           path: build/
 
       - name: Stage runtime bundle
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           mkdir -p sdk/python/microsandbox/_bundled/bin sdk/python/microsandbox/_bundled/lib
           # GitHub artifact archives normalize every file to 0644. Restore the
           # runtime mode explicitly before maturin records it in the wheel.
           install -m 755 build/msb sdk/python/microsandbox/_bundled/bin/msb
-          install -m 644 build/${{ inputs.libkrunfw_file }} sdk/python/microsandbox/_bundled/lib/
+          install -m 644 "build/$LIBKRUNFW_FILE" sdk/python/microsandbox/_bundled/lib/
 
       - name: Build Python wheel
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
@@ -341,21 +363,29 @@ jobs:
           path: bundle/go/
 
       - name: Stage platform artifacts
+        env:
+          TARGET: ${{ inputs.target }}
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
+          LIBKRUNFW_ASSET: ${{ inputs.libkrunfw_asset }}
+          TARGET_OS: ${{ inputs.os }}
+          ARCH: ${{ inputs.arch }}
+          GO_FFI_FILE: ${{ inputs.go_ffi_file }}
+          GO_BUNDLE_NAME: ${{ inputs.go_bundle_name }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
           # Preserve an executable msb entry in the release tarball after the
           # runtime artifact round trip normalized it to 0644.
           chmod 755 bundle/runtime/msb
-          cp bundle/runtime/msb artifacts/msb-${{ inputs.target }}
-          cp bundle/metrics/msb-metrics artifacts/msb-metrics-${{ inputs.target }}
-          cp bundle/runtime/${{ inputs.libkrunfw_file }} artifacts/${{ inputs.libkrunfw_asset }}
-          if [ "${{ inputs.os }}" = "linux" ]; then
-            cp bundle/runtime/agentd artifacts/agentd-${{ inputs.arch }}
+          cp bundle/runtime/msb "artifacts/msb-$TARGET"
+          cp bundle/metrics/msb-metrics "artifacts/msb-metrics-$TARGET"
+          cp "bundle/runtime/$LIBKRUNFW_FILE" "artifacts/$LIBKRUNFW_ASSET"
+          if [ "$TARGET_OS" = "linux" ]; then
+            cp bundle/runtime/agentd "artifacts/agentd-$ARCH"
           fi
-          tar -czf artifacts/microsandbox-${{ inputs.target }}.tar.gz \
-            -C bundle/runtime msb ${{ inputs.libkrunfw_file }}
-          cp bundle/go/${{ inputs.go_ffi_file }} artifacts/${{ inputs.go_bundle_name }}
+          tar -czf "artifacts/microsandbox-$TARGET.tar.gz" \
+            -C bundle/runtime msb "$LIBKRUNFW_FILE"
+          cp "bundle/go/$GO_FFI_FILE" "artifacts/$GO_BUNDLE_NAME"
 
       - name: Upload platform artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

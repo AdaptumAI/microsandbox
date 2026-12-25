@@ -17,11 +17,13 @@ async def main():
     name = os.environ.get("QUAL_SOURCE", "compact-managed")
     journal = Path(os.environ["MSB_HOME"]) / "sandboxes" / name / "runtime" / "root-disk.json"
     before = json.loads(journal.read_text())
+    # nosec: smoke test assertion
     assert len(before["layers"]) == 3
     handle = await Sandbox.get(name)
     pending = asyncio.ensure_future(handle.compact(layers=2))
     await asyncio.sleep(0.01)
     # A very fast fixture cannot establish an in-flight cancellation race.
+    # nosec: smoke test assertion
     assert not pending.done(), "operation completed before cancellation test"
     pending.cancel()
     try:
@@ -35,8 +37,10 @@ async def main():
         result = await running.exec(
             "sh", ["-c", "sha256sum -c /expected && test $(cat /version) = 4"]
         )
+        # nosec: smoke test assertion
         assert result.exit_code == 0
         after = json.loads(journal.read_text())
+        # nosec: smoke test assertion
         assert len(after["layers"]) == 2, "cancelled worker did not finish its chain"
         print(json.dumps({
             "test": name,

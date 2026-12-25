@@ -290,6 +290,7 @@ impl WindowsTerminalEventPump {
                     // expects.
                     let mut input_buf = [0u16; TERMINAL_INPUT_BUFFER_UNITS];
                     let mut units_read = 0u32;
+                    // nosec: reads UTF-16 console input into fixed-size stack buffer via Windows ReadConsoleW
                     let result = unsafe {
                         ReadConsoleW(
                             input,

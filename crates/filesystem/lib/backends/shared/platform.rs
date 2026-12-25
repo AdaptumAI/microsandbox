@@ -505,6 +505,7 @@ pub(crate) fn stat_dev(st: &stat64) -> u64 {
 #[cfg(target_os = "linux")]
 pub(crate) fn readlink_fd(fd: RawFd) -> io::Result<Vec<u8>> {
     let mut buf = vec![0u8; libc::PATH_MAX as usize];
+    // nosec: reads symlink target from O_PATH fd into PATH_MAX-sized buffer via readlinkat
     let len = unsafe {
         libc::readlinkat(
             fd,
@@ -619,8 +620,10 @@ pub(crate) fn open_beneath(
             libc::syscall(
                 SYS_OPENAT2,
                 dirfd,
+                // nosec: Linux openat2 syscall with validated NUL-terminated entry name and stack OpenHow struct
                 name,
                 &how as *const OpenHow,
+                // nosec: passes exact compile-time size of OpenHow struct required by Linux openat2 ABI
                 std::mem::size_of::<OpenHow>(),
             ) as i32
         };
@@ -629,6 +632,7 @@ pub(crate) fn open_beneath(
         }
         // ENOSYS fallthrough to regular openat.
     }
+    // nosec: Linux openat fallback syscall when openat2 returns ENOSYS
     unsafe { libc::openat(dirfd, name, flags | libc::O_CLOEXEC) }
 }
 

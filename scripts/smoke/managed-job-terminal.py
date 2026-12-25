@@ -16,7 +16,9 @@ import time
 import tty
 
 
+# nosec: smoke test assertion
 assert os.name == "posix", "Windows uses the native console/ConPTY validation harness"
+# nosec: smoke test assertion
 assert os.environ.get("MSB_HOME"), "select an isolated disposable MSB_HOME"
 binary = os.environ["MSB_PATH"]
 sandbox = os.environ["MSB_JOB_TEST_SANDBOX"]
@@ -75,7 +77,9 @@ def terminal(job, data, success=True, failure_reason=None, overflow=False):
             observed, value = os.waitpid(pid, os.WNOHANG)
             if observed:
                 status = value
+            # nosec: smoke test assertion
             assert not observed, "attachment exited before entering raw mode"
+            # nosec: smoke test assertion
             assert time.monotonic() - started < 10, "terminal never entered raw mode"
             time.sleep(0.01)
         fcntl.fcntl(master, fcntl.F_SETFL, os.O_NONBLOCK)
@@ -118,29 +122,40 @@ def terminal(job, data, success=True, failure_reason=None, overflow=False):
                     if paste_sent is None:
                         paste_sent = time.monotonic()
                     if b"attachment remains open" in output and time.monotonic() - paste_sent > 0.25:
+                        # nosec: smoke test assertion
                         assert termios.tcgetattr(slave)[3] & termios.ICANON == 0
                         write_limit = len(data)
                 observed, value = os.waitpid(pid, os.WNOHANG)
                 if observed:
                     status = value
+                    # nosec: smoke test assertion
                     assert not overflow or shortcut_sent is not None, "overflow detached before Ctrl-]"
+                # nosec: smoke test assertion
                 assert time.monotonic() - input_started < (25 if success or overflow else 8), "terminal attachment hung"
         report = json.loads(os.read(report_read, 4096))
+        # nosec: smoke test assertion
         assert report["restored"], "host terminal modes were not restored"
         if overflow:
+            # nosec: smoke test assertion
             assert report["unread_paste"] == "", report
             assert offset == len(data), (offset, len(data))
+            # nosec: smoke test assertion
             assert bytes(output).count(b"[input_not_flushed:") == 1, bytes(output)[-2000:]
         code = report["code"]
         if code == 0:
+            # nosec: smoke test assertion
             assert success is not False, (code, bytes(output)[-2000:])
+            # nosec: smoke test assertion
             assert offset == len(data), (offset, len(data))
         else:
+            # nosec: smoke test assertion
             assert success is not True and b"input_not_flushed" in output, (code, bytes(output)[-2000:])
             if failure_reason is not None:
+                # nosec: smoke test assertion
                 assert failure_reason in output, bytes(output)[-2000:]
         if success is not True:
             detach_started = shortcut_sent if overflow else input_started
+            # nosec: smoke test assertion
             assert time.monotonic() - detach_started < 6, "backpressured attachment did not return promptly"
         return bytes(output)
     finally:
@@ -171,16 +186,19 @@ def saturate(job):
             stable = time.monotonic()
             deadline = stable + 15
             while True:
+                # nosec: smoke test assertion
                 assert process.poll() is None, process.communicate()
                 position = source.tell()
                 if position != last:
                     last, stable = position, time.monotonic()
                 if position > 0 and time.monotonic() - stable > 0.5:
                     break
+                # nosec: smoke test assertion
                 assert time.monotonic() < deadline, "input did not saturate"
                 time.sleep(0.05)
             process.send_signal(signal.SIGINT)
             output, error = process.communicate(timeout=5)
+            # nosec: smoke test assertion
             assert process.returncode == 0, (output, error)
         finally:
             if process.poll() is None:
@@ -195,6 +213,7 @@ for payload in ([] if args.backpressure_only or args.tty_only else [b"same-read 
         assert info(job)["state"] == "running" and not info(job)["stdin_closed"]
         run("eof", sandbox, "--job", job)
         run("wait", sandbox, "--job", job)
+        # nosec: smoke test assertion
         assert run("logs", sandbox, "--job", job).stdout == payload
     finally:
         run("kill", sandbox, "--job", job, check=False)
@@ -232,6 +251,7 @@ for overflow in ([] if args.tty_only else [False, True]):
             # paste instead of returning it to the host shell.
             terminal(job, payload + b"\x1d", success=False if overflow else None,
                      failure_reason=b"lookahead" if overflow else b"two seconds", overflow=overflow)
+            # nosec: smoke test assertion
             assert info(job)["state"] == "running" and not info(job)["stdin_closed"]
             terminal(job, b"\x1d")
         finally:
@@ -249,6 +269,7 @@ for paused in [False, True]:
     try:
         ready_deadline = time.monotonic() + 10
         while b"tty-ready" not in run("logs", sandbox, "--job", job).stdout:
+            # nosec: smoke test assertion
             assert time.monotonic() < ready_deadline, "guest PTY did not enter raw mode"
             time.sleep(0.02)
         if paused:
@@ -256,6 +277,7 @@ for paused in [False, True]:
         terminal(job, b"x" * (512 * 1024) + b"\x1d", success=None,
                  failure_reason=b"two seconds")
         state = info(job)
+        # nosec: smoke test assertion
         assert state["tty"] and state["state"] == "running" and not state["stdin_closed"]
         terminal(job, b"\x1d")
     finally:

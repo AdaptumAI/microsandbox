@@ -28,6 +28,7 @@ def run(label, *args, fail=False, timeout=180):
                      seconds=time.monotonic() - started, stdout=result.stdout, stderr=result.stderr))
     (root / "results.json").write_text(json.dumps(rows, indent=2))
     print(f"{label}: {result.returncode} ({rows[-1]['seconds']:.3f}s)", flush=True)
+    # nosec: smoke test assertion
     assert (result.returncode != 0) == fail, result.stderr
     return result
 
@@ -50,6 +51,7 @@ try:
     guest("source", "echo source > /data/marker; echo second > /other/marker; "
           "echo ram > /dev/shm/marker; sync")
     device = guest("source", "awk '$2==\"/other\" {print $1}' /proc/mounts").stdout.strip()
+    # nosec: smoke test assertion
     assert device.startswith("/dev/"), device
     run("capture", "snapshot", "create", "saved", "--from-sandbox", "source", "--full")
     archive = root / "saved.msb"
@@ -63,12 +65,14 @@ try:
             result = run(name, "branch", "source", "--name", name, "-v", "/data", "--quiet")
         else:
             result = run(name, "restore", source, "--name", name, "-v", "/data", "--quiet", *flags)
+        # nosec: smoke test assertion
         assert "EIO" in result.stderr and "/other" in result.stderr, result.stderr
         guest(name, "test \"$(cat /dev/shm/marker)\" = ram; test \"$(cat /data/marker)\" = source")
         guest(name, f"ls -l {device}; cat /sys/block/{Path(device).name}/serial; cat /proc/mounts")
         guest(name, f"dd if={device} of=/dev/null bs=4096 skip=16384 count=1 iflag=direct", fail=True)
         guest(name, f"dd if=/dev/zero of={device} bs=512 count=1 oflag=direct", fail=True)
         guest(name, "touch /workspace/denied", fail=True)
+        # nosec: smoke test assertion
         assert not (workspace / "denied").exists()
         guest(name, "echo child > /data/marker; sync /data")
         guest("source", "test \"$(cat /data/marker)\" = source; test \"$(cat /other/marker)\" = second")

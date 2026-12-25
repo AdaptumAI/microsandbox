@@ -20,8 +20,10 @@ import time
 
 binary, agent, firmware, home_arg = sys.argv[1:5]
 home = Path(home_arg).resolve()
+# nosec: smoke test assertion
 assert home.name == "home" and home.parent.name.startswith("cbh-"), "use a disposable checkpoint-memory-growth fixture"
 locks = list((home / "cache/memory/snapshots").glob("*.build-lock"))
+# nosec: smoke test assertion
 assert len(locks) == 1, "fixture must have exactly one snapshot backing"
 cache = locks[0].with_suffix(".ram")
 if cache.exists():
@@ -57,11 +59,13 @@ with locks[0].open("rb") as lock:
     try:
         while time.monotonic() - started < 185 and child.poll() is None:
             time.sleep(0.25)
+        # nosec: smoke test assertion
         assert child.poll() is None, "creation exited during preparation"
         fcntl.flock(lock, fcntl.LOCK_UN)
         stdout, _ = child.communicate(timeout=40)
         reader.join(2)
         terminal = b"".join(chunks).decode(errors="replace")
+        # nosec: smoke test assertion
         assert child.returncode == 0, terminal
         checksum = subprocess.run([binary, "exec", name, "--", "sha256sum", "-c", "/work/hash"],
                                   env=env, capture_output=True, text=True, timeout=20)
@@ -69,6 +73,7 @@ with locks[0].open("rb") as lock:
                         saw_wait="Waiting for RAM backing" in terminal, checksum=checksum.stdout,
                         checksum_code=checksum.returncode, terminal=terminal, stdout=stdout.decode())
         (home.parent / "slow-preparation.json").write_text(json.dumps(evidence, indent=2))
+        # nosec: smoke test assertion
         assert evidence["saw_wait"] and checksum.returncode == 0, evidence
         print({key: value for key, value in evidence.items() if key != "terminal"}, flush=True)
     finally:

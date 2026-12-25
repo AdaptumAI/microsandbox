@@ -221,6 +221,7 @@ fn read_override(fd: RawFd, strict: bool) -> io::Result<Option<OverrideStat>> {
     };
 
     #[cfg(target_os = "macos")]
+    // nosec: reads fixed-size stat override xattr into stack buffer via macOS fgetxattr
     let ret = unsafe {
         libc::fgetxattr(
             fd,
@@ -444,6 +445,7 @@ pub(crate) fn probe_xattr_read_support(dirfd: RawFd) -> io::Result<bool> {
     };
 
     #[cfg(target_os = "macos")]
+    // nosec: reads fixed-size stat override xattr into stack buffer via macOS fgetxattr
     let ret = unsafe {
         libc::fgetxattr(
             dirfd,

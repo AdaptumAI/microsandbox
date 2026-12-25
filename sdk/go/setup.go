@@ -98,6 +98,7 @@ func materializeFFI(dir string) (string, error) {
 		return "", fmt.Errorf("create %s: %w", libDir, err)
 	}
 	dest := filepath.Join(libDir, bundle.Filename())
+	// nosec: reads fixed platform FFI library filename inside local SDK cache directory
 	if existing, err := os.ReadFile(dest); err == nil && bytesEqual(existing, ffiBytes) {
 		return dest, nil
 	}

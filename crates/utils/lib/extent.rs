@@ -55,6 +55,7 @@ impl ExtentMap {
     ///
     /// **Blocking.** Callers in async contexts should wrap in `tokio::task::spawn_blocking`.
     pub fn scan(path: &Path) -> io::Result<Option<ExtentMap>> {
+        // nosec: low-level extent-map utility intentionally opens caller-supplied host file path
         let file = File::open(path)?;
         Self::scan_file(&file)
     }

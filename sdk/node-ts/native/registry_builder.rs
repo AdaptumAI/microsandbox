@@ -94,6 +94,7 @@ impl JsRegistryConfigBuilder {
     /// it as a typed error there).
     #[napi(js_name = "caCertsPath")]
     pub fn ca_certs_path(&mut self, path: String) -> Result<&Self> {
+        // nosec: local Node SDK caCertsPath intentionally reads a caller-specified host PEM certificate file
         let pem = std::fs::read(&path).map_err(|e| {
             napi::Error::from_reason(format!("failed to read CA certs from `{path}`: {e}"))
         })?;

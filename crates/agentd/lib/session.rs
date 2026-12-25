@@ -1163,6 +1163,7 @@ impl ExecSession {
         workload_placement: Option<WorkloadPlacement>,
     ) -> AgentdResult<Self> {
         let output_window = OutputWindow::new(req.output_window)?;
+        // nosec: in-guest agentd executes caller-requested programs directly via execve without a shell
         let mut cmd = Command::new(&req.cmd);
         cmd.args(&req.args)
             .stdin(Stdio::piped())
@@ -1365,6 +1366,7 @@ fn write_exec_error_and_exit(err_fd: RawFd) -> ! {
 
 fn read_exec_error(err_fd: RawFd) -> AgentdResult<Option<i32>> {
     let mut buf = [0u8; mem::size_of::<i32>()];
+    // nosec: reads fixed-size errno integer from internal exec error pipe into stack buffer
     let n = unsafe { libc::read(err_fd, buf.as_mut_ptr() as *mut libc::c_void, buf.len()) };
     if n < 0 {
         return Err(std::io::Error::last_os_error().into());

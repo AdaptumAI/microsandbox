@@ -44,6 +44,7 @@ try:
         "sha256sum /root/grow-marker > /root/grow-hash; sync; df -B1 /")
     for size in (12, 14):
         plan = json.loads(run("modify", "grow", "--root-disk", f"{size}G", "--format", "json"))
+        # nosec: smoke test assertion
         assert plan["applied"], plan
         # A successful CLI response must mean guest filesystem capacity, not only block capacity.
         run("exec", "grow", "--", "sh", "-ec",
@@ -53,7 +54,9 @@ try:
         # The public grow-only API rejects an already-completed equal target. This differs
         # from retrying a pending filesystem expansion after a partially failed operation.
         repeat = json.loads(run("modify", "grow", "--root-disk", f"{size}G", "--format", "json", check=False))
+        # nosec: smoke test assertion
         assert not repeat["applied"] and not repeat["changes"], repeat
+        # nosec: smoke test assertion
         assert any("already" in item["message"] for item in repeat["conflicts"]), repeat
 finally:
     run("stop", "--force", "grow", check=False)

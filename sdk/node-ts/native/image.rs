@@ -204,6 +204,7 @@ pub async fn image_load(input_path: String, tag: Option<String>) -> Result<Vec<I
     let backend = resolve_local()?;
     let local = backend.as_local().expect("checked above");
     let tags: Vec<String> = tag.into_iter().collect();
+    // nosec: local Node SDK API intentionally accepts a caller-specified host image archive path
     let handles = msb_image::Image::load_local(local, std::path::Path::new(&input_path), tags)
         .await
         .map_err(to_napi_error)?;
@@ -237,6 +238,7 @@ pub async fn image_save(
     msb_image::Image::save_local(
         local,
         &references,
+        // nosec: local Node SDK API intentionally accepts a caller-specified host output archive path
         std::path::Path::new(&output_path),
         format,
     )

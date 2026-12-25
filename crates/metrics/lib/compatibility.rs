@@ -231,6 +231,7 @@ impl LegacyRegistryV2 {
         debug_assert!(index < self.capacity);
         let offset = HEADER_SIZE + (index as usize) * SLOT_SIZE;
 
+        // nosec: offset is bounded by verified shared-memory mapping capacity and aligned to SlotV2
         unsafe { &*(self.mapping.as_ptr().add(offset) as *const SlotV2) }
     }
 }

@@ -1909,6 +1909,7 @@ pub(crate) mod agent {
         fn host_copy_destination_stays_in_starting_directory() {
             const CHILD: &str = "MSB_TEST_HOST_COPY_CWD";
             if std::env::var_os(CHILD).is_none() {
+                // nosec: unit test re-executes current test binary in a subprocess to isolate process cwd changes
                 let output = std::process::Command::new(std::env::current_exe().unwrap())
                     .arg("--exact")
                     .arg("sandbox::fs::agent::tests::host_copy_destination_stays_in_starting_directory")

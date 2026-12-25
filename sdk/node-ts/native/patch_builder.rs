@@ -247,6 +247,7 @@ pub(crate) fn js_patch_to_rust(p: JsBuiltPatch) -> Result<RustPatch> {
             replace: p.replace.unwrap_or(false),
         }),
         "copyDir" => Ok(RustPatch::CopyDir {
+            // nosec: local Node SDK Patch.copyDir intentionally accepts a caller-specified host source directory
             src: PathBuf::from(need(p.src.clone(), "src")?),
             dst: need(p.dst.clone(), "dst")?,
             replace: p.replace.unwrap_or(false),

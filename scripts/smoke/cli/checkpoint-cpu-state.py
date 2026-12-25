@@ -38,10 +38,12 @@ try:
     run("chmod", "exec", source, "--", "chmod", "+x", "/cpu-probe")
     run("cpu1-before", "exec", source, "--", "/cpu-probe", "1")
     run("offline", "exec", source, "--", "sh", "-c", "echo 0 > /sys/devices/system/cpu/cpu1/online")
+    # nosec: smoke test assertion
     assert run("offline-before", "exec", source, "--", "cat", "/sys/devices/system/cpu/cpu1/online") == b"0"
     run("capture", "snapshot", "create", prefix + "-full", "--from-sandbox", source, "--full", "--info")
     run("restore", "create", "-n", child, "--from-snapshot", prefix + "-full",
         *(["--cow-mem"] if os.environ.get("CPU_FORKED") == "1" else []), "--info")
+    # nosec: smoke test assertion
     assert run("offline-after", "exec", child, "--", "cat", "/sys/devices/system/cpu/cpu1/online") == b"0"
     run("cpu0-restored", "exec", child, "--", "/cpu-probe", "0")
     run("online", "exec", child, "--", "sh", "-c", "echo 1 > /sys/devices/system/cpu/cpu1/online")

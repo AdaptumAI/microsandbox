@@ -228,6 +228,7 @@ unsafe extern "system" fn query_complete(
     let result = copy_query_result(query_results);
     if !query_results.is_null() {
         // SAFETY: the result belongs to DnsQueryRaw and must be released after copying its buffer.
+        // nosec: releases non-null DNS_QUERY_RAW_RESULT returned by Windows DnsQueryRaw API
         unsafe { (state.api.free_result)(query_results) };
     }
     let sender = state

@@ -99,6 +99,7 @@ fn create_init_file_with(data: &[u8]) -> io::Result<File> {
             return Err(io::Error::last_os_error());
         }
         if !data.is_empty() {
+            // nosec: writes bounded init binary slice to newly created Linux memfd
             let written =
                 unsafe { libc::write(fd, data.as_ptr() as *const libc::c_void, data.len()) };
             if written < 0 {

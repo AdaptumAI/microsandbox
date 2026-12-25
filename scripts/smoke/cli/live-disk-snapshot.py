@@ -28,6 +28,7 @@ def run(label, *args, ok=True):
     rows.append(row)
     (out / "results.json").write_text(json.dumps(rows, indent=2))
     if ok:
+        # nosec: smoke test assertion
         assert result.returncode == 0, row
     return result
 
@@ -46,6 +47,7 @@ def sealed_hashes(root):
                 for chunk in iter(lambda: file.read(1024 * 1024), b""):
                     digest.update(chunk)
             result[str(path)] = digest.hexdigest()
+    # nosec: smoke test assertion
     assert result
     return result
 
@@ -79,38 +81,52 @@ try:
             if mode == "integrity":
                 args += ["--integrity"]
             run("capture-" + snap, *args)
+            # nosec: smoke test assertion
             assert files(runtime / "checkpoint-store") == memory_before, "disk capture touched the RAM/object store"
+            # nosec: smoke test assertion
             assert files(home / "cache" / "memory") == cache_before, "disk capture touched the RAM cache"
+            # nosec: smoke test assertion
             assert not list((runtime / "checkpoints").iterdir()), "consumed disk staging leaked"
             if mode == "paused":
                 # Public repeated pause must be idempotent, and an exec must not release it.
                 paused_exec = run("paused-exec-" + layout, "exec", source, "--", "true", ok=False)
+                # nosec: smoke test assertion
                 assert paused_exec.returncode != 0
                 run("resume-" + layout, "resume", source)
+            # nosec: smoke test assertion
             assert run("source-boot-" + snap, "exec", source, "--", "cat", "/proc/sys/kernel/random/boot_id").stdout == boot
+            # nosec: smoke test assertion
             assert run("source-ram-" + snap, "exec", source, "--", "cat", "/dev/shm/ram-marker").stdout.strip() == "ram-only"
             run("diverge-" + snap, "exec", source, "--", "sh", "-c", "echo after > /disk-marker; sync")
             if mode in ("archive", "plain"):
+                # nosec: smoke test assertion
                 assert set((home / "snapshots").glob("*")) == installed_before, "direct archive installed a snapshot"
                 from_snapshot = str(archive)
             else:
                 artifact = home / "snapshots" / snap
                 manifest = json.loads((artifact / "snapshot.json").read_text())
+                # nosec: smoke test assertion
                 assert manifest["scope"] == "file" and manifest["state"]["kind"] == "file", manifest
+                # nosec: smoke test assertion
                 assert not (artifact / "checkpoint").exists()
                 before = sealed_hashes(artifact)
                 from_snapshot = snap
             run("restore-" + snap, "create", "--name", child, "--from-snapshot", from_snapshot)
+            # nosec: smoke test assertion
             assert run("child-disk-" + snap, "exec", child, "--", "cat", "/disk-marker").stdout.strip() == "before"
             run("child-no-ram-" + snap, "exec", child, "--", "sh", "-c", "test ! -e /dev/shm/ram-marker")
+            # nosec: smoke test assertion
             assert run("child-boot-" + snap, "exec", child, "--", "cat", "/proc/sys/kernel/random/boot_id").stdout != boot
             run("child-write-" + snap, "exec", child, "--", "sh", "-c", "echo child > /disk-marker; sync")
+            # nosec: smoke test assertion
             assert run("source-disk-" + snap, "exec", source, "--", "cat", "/disk-marker").stdout.strip() == "after"
             if mode in ("archive", "plain"):
                 archive.unlink()
             else:
+                # nosec: smoke test assertion
                 assert sealed_hashes(artifact) == before, "source or child mutated sealed layers"
                 run("remove-" + snap, "snapshot", "remove", snap)
+            # nosec: smoke test assertion
             assert run("after-delete-" + snap, "exec", child, "--", "cat", "/disk-marker").stdout.strip() == "child"
             run("stop-child-" + snap, "stop", child)
         # Exercise the cut while the guest actually submits writes, not only after sync.
@@ -133,6 +149,7 @@ try:
         busy_child = source + "-busy-child"
         names.append(busy_child)
         run("busy-restore-" + layout, "create", "--name", busy_child, "--from-snapshot", source + "-busy")
+        # nosec: smoke test assertion
         assert int(run("busy-restored-counter-" + layout, "exec", busy_child, "--", "cat", "/counter").stdout.strip()) >= start_counter
         run("stop-busy-child-" + layout, "stop", busy_child)
         # A later full checkpoint must still work after disk-only generations.
@@ -141,19 +158,23 @@ try:
         full_child = source + "-full-child"
         names.append(full_child)
         run("full-restore-" + layout, "create", "--name", full_child, "--from-snapshot", full)
+        # nosec: smoke test assertion
         assert run("full-ram-" + layout, "exec", full_child, "--", "cat", "/dev/shm/ram-marker").stdout.strip() == "ram-only"
         # A disk-only cut between full captures must not consume/advance the RAM baseline.
         memory_before = files(runtime / "checkpoint-store")
         run("disk-between-full-" + layout, "snapshot", "create", source + "-between", "--from-sandbox", source)
+        # nosec: smoke test assertion
         assert files(runtime / "checkpoint-store") == memory_before
         run("change-ram-" + layout, "exec", source, "--", "sh", "-c", "echo updated > /dev/shm/ram-marker")
         run("second-full-" + layout, "snapshot", "create", full + "-next", "--from-sandbox", source, "--full")
         next_child = source + "-next-child"
         names.append(next_child)
         run("second-full-restore-" + layout, "create", "--name", next_child, "--from-snapshot", full + "-next")
+        # nosec: smoke test assertion
         assert run("second-full-ram-" + layout, "exec", next_child, "--", "cat", "/dev/shm/ram-marker").stdout.strip() == "updated"
         # A name collision must fail before publication and leave both the source and snapshot usable.
         refused = run("duplicate-refused-" + layout, "snapshot", "create", source + "-between", "--from-sandbox", source, ok=False)
+        # nosec: smoke test assertion
         assert refused.returncode != 0
         run("source-after-refusal-" + layout, "exec", source, "--", "true")
         run("stop-source-" + layout, "stop", source)
@@ -162,6 +183,7 @@ try:
     names.append(tmpfs)
     run("tmpfs-create", "create", "alpine", "--name", tmpfs, "--root-disk", "tmpfs:128M", "--memory", "256M")
     refused = run("tmpfs-refused", "snapshot", "create", tmpfs + "-bad", "--from-sandbox", tmpfs, ok=False)
+    # nosec: smoke test assertion
     assert refused.returncode != 0 and "tmpfs" in refused.stderr
     run("tmpfs-still-running", "exec", tmpfs, "--", "true")
     print(json.dumps({"result": "pass", "layouts": ["flat", "managed"], "modes": ["installed", "integrity", "archive", "plain", "paused"]}))

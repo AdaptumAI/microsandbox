@@ -29,10 +29,12 @@ def run(args):
         started = time.monotonic()
         result = subprocess.run([str(args.binary), *words], env=dict(env, MSB_HOME=str(home)),
                                 cwd=root, text=True, capture_output=True, timeout=180, check=False)
+        # nosec: smoke test writes subprocess output log for internal test case label
         (output / f"{label}.log").write_text(result.stdout + result.stderr)
         records.append({"case": label, "code": result.returncode,
                         "seconds": round(time.monotonic() - started, 3)})
         (output / "results.json").write_text(json.dumps({"root": str(root), "cases": records}, indent=2) + "\n")
+        # nosec: smoke test assertion
         assert (result.returncode == 0) == success, (label, result.stdout, result.stderr)
         print(label, "PASS", flush=True)
         return result
@@ -46,11 +48,13 @@ def run(args):
                 "--tmpfs", "/ram:16M", "--no-net")
         command("write-state", "exec", "source", "--", "sh", "-ec",
                 "printf disk-state > /root/storage-marker; printf ram-state > /ram/storage-marker")
+        # nosec: smoke test assertion
         assert report("prune-running-image", "image", "prune", "--yes")["image_refs_removed"] == 0
         command("force-untag-running-image", "image", "rm", args.image, "--force")
         command("capture-full", "snapshot", "create", "base", "--group", "saved",
                 "--sandbox", "source", "--full")
         snapshots = report("snapshot-list", "snapshot", "list")
+        # nosec: smoke test assertion
         assert len(snapshots) == 1, snapshots
         # The descriptor lock is the public read-only admission primitive. Hold it from
         # a separate process while exercising the real CLI's forced deletion path.
@@ -58,28 +62,35 @@ def run(args):
         with descriptor.open("rb") as reader:
             fcntl.flock(reader, fcntl.LOCK_SH)
             busy = command("snapshot-reader-refuses-force", "snapshot", "rm", "saved:base", "--force", success=False)
+            # nosec: smoke test assertion
             assert "active operation" in busy.stderr, busy.stderr
         archive = root / "saved.msb"
         command("portable-export", "snapshot", "export", "saved:base", "--with-image", "-o", str(archive))
         command("branch", "branch", "source", "--name", "branch", "--dangerously-inherit-resources")
         usage = report("usage-live", "df")
+        # nosec: smoke test assertion
         assert usage["branch_memory"]["in_use"] > 0, usage
         report("prune-live-ram", "prune", "--yes")
         command("branch-retains-state", "exec", "branch", "--", "sh", "-ec",
                 'test "$(cat /root/storage-marker)" = disk-state; test "$(cat /ram/storage-marker)" = ram-state')
         command("stop-source", "stop", "source")
         command("stop-branch", "stop", "branch")
+        # nosec: smoke test assertion
         assert report("usage-after-stops", "df")["branch_memory"]["count"] == 0
+        # nosec: smoke test assertion
         assert report("prune-stopped-image", "image", "prune", "--yes")["image_refs_removed"] == 0
         command("remove-source", "remove", "source")
         command("remove-branch", "remove", "branch")
+        # nosec: smoke test assertion
         assert report("snapshot-roots-image", "image", "prune", "--yes")["image_refs_removed"] == 0
         report("reclaim-idle-ram", "prune", "--yes")
+        # nosec: smoke test assertion
         assert report("usage-after-prune", "df")["branch_memory"]["count"] == 0
         command("restore-local", "restore", "saved:base", "--name", "restored", "--forked", "--no-net")
         command("restore-retains-state", "exec", "restored", "--", "sh", "-ec",
                 'test "$(cat /root/storage-marker)" = disk-state; test "$(cat /ram/storage-marker)" = ram-state')
         command("import-fresh-home", "snapshot", "import", str(archive), "--group", "imported", home=homes[1])
+        # nosec: smoke test assertion
         assert report("imported-snapshot-roots-image", "image", "prune", "--yes", home=homes[1])["image_refs_removed"] == 0
         command("restore-imported", "restore", "imported:base", "--name", "received", "--forked", "--no-net", home=homes[1])
         command("import-retains-state", "exec", "received", "--", "sh", "-ec",
@@ -88,6 +99,7 @@ def run(args):
             # Completed restores own their payloads. Deleting the source must succeed,
             # while the running child's catalog ownership still excludes its image from GC.
             command(f"remove-snapshot-{name}", "snapshot", "rm", selector, home=home)
+            # nosec: smoke test assertion
             assert report(f"restored-vm-roots-image-{name}", "image", "prune", "--yes", home=home)["image_refs_removed"] == 0
             report(f"prune-while-restored-{name}", "prune", "--yes", home=home)
             command(f"independent-restored-state-{name}", "exec", name, "--", "sh", "-ec",
@@ -96,7 +108,9 @@ def run(args):
             command(f"remove-{name}", "remove", name, home=home)
             reclaimed = report(f"reclaim-image-{name}", "image", "prune", "--yes", home=home)
             # Resolution can add a canonical alias alongside the originally requested tag.
+            # nosec: smoke test assertion
             assert reclaimed["image_refs_removed"] >= 1 and reclaimed["layers_removed"] == 1, reclaimed
+            # nosec: smoke test assertion
             assert report(f"empty-images-{name}", "image", "list", home=home) == []
             report(f"reclaim-ram-{name}", "prune", "--yes", home=home)
         print("All live storage lifecycle checks passed. Reports:", output, flush=True)

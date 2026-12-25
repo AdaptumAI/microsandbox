@@ -291,6 +291,7 @@ fn macos_start(pid: i32) -> ControlClientResult<ProcessStart> {
     let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
     // libproc's typed record supplies both birth components; no guessed struct
     // offsets, wall-clock slack, or kill(pid, 0) equivalence is used for reuse.
+    // nosec: queries macOS libproc proc_pidinfo into typed MaybeUninit<proc_bsdinfo> buffer
     let read = unsafe {
         libc::proc_pidinfo(
             pid,

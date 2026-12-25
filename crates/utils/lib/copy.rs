@@ -163,6 +163,7 @@ pub fn sparse_copy(src: &Path, dst: &Path) -> io::Result<u64> {
 
 #[cfg(unix)]
 fn sparse_copy_impl(src: &Path, dst: &Path, sync_destination: bool) -> io::Result<u64> {
+    // nosec: low-level file-copy utility opens caller-supplied host path directly
     let src_file = File::open(src)?;
 
     let dst_file = OpenOptions::new()
@@ -278,6 +279,7 @@ fn reflink_impl(_src: &Path, _dst: &Path) -> io::Result<()> {
 fn sparse_copy_impl(src: &Path, dst: &Path, sync_destination: bool) -> io::Result<u64> {
     const BUF_SIZE: usize = 1024 * 1024;
 
+    // nosec: low-level file-copy utility opens caller-supplied host path directly
     let mut src_file = File::open(src)?;
     let len = src_file.metadata()?.len();
 

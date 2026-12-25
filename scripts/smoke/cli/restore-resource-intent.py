@@ -39,7 +39,9 @@ def run(label, *args, fail=False):
            "ms": round((time.perf_counter() - started) * 1000, 2)}
     rows.append(row)
     print(json.dumps(row), flush=True)
+    # nosec: smoke test writes subprocess output log for internal test case label
     (root / (label + ".stdout")).write_text(result.stdout)
+    # nosec: smoke test writes subprocess output log for internal test case label
     (root / (label + ".stderr")).write_text(result.stderr)
     if (result.returncode != 0) != fail:
         raise AssertionError(f"{label}: {result.stderr[-3000:]}")
@@ -49,14 +51,18 @@ def run(label, *args, fail=False):
 def verify_child(name, ram=True, memory=512):
     inspected = json.loads(run(name + "-inspect", "inspect", name, "--format", "json").stdout)
     resources = inspected["config"]["resources"]
+    # nosec: smoke test assertion
     assert resources["memory_mib"] == memory, resources
     if ram:
+        # nosec: smoke test assertion
         assert resources["cpus"] == resources["max_cpus"] == 2, resources
+        # nosec: smoke test assertion
         assert resources["max_memory_mib"] == 512, resources
     guest = run(name + "-markers", "exec", "--no-tty", name, "--", "sh", "-ec",
                 "test \"$(cat /disk-marker)\" = disk-preserved; "
                 + ("test \"$(cat /dev/shm/marker)\" = ram-preserved" if ram
                    else "test ! -e /dev/shm/marker"))
+    # nosec: smoke test assertion
     assert guest.returncode == 0
 
 
@@ -92,8 +98,10 @@ try:
                 result = run(name, "restore", source, "--name", name,
                              *flags, *options, fail=rejected)
                 if rejected:
+                    # nosec: smoke test assertion
                     assert "captured CPU and memory geometry" in result.stderr, result.stderr
                     run(name + "-no-row", "inspect", name, "--format", "json", fail=True)
+                    # nosec: smoke test assertion
                     assert not (home / "sandboxes" / name).exists(), name
                 else:
                     verify_child(name)
@@ -110,6 +118,7 @@ try:
     run("disk-only", "restore", "source:saved", "--name", "disk-only",
         "--disk-only", "--memory", "128M")
     verify_child("disk-only", ram=False, memory=128)
+    # nosec: smoke test assertion
     assert hashlib.sha256((member / "snapshot.json").read_bytes()).hexdigest() == descriptor_hash
     verify_child("source")
     success = True

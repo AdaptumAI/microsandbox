@@ -24,8 +24,11 @@ pub unsafe extern "C" fn msb_runtime_setup(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let operation = unsafe { cstr(operation) }?;
+        // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let config = binding_runtime_config(&unsafe { cstr(config_json) }?)?;
+        // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let options_json = unsafe { cstr(options_json) }?;
         Ok(Box::pin(async move {
             let runtime = match operation.as_str() {

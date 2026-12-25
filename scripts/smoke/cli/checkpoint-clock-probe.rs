@@ -85,6 +85,7 @@ fn drain(fd: i32) -> i64 {
     }
 }
 fn main() {
+    // nosec: smoke probe runs inside an isolated ephemeral guest VM and writes to the fixed path read by checkpoint-clock scripts
     let mut out = std::fs::File::create("/tmp/clock-records.csv").unwrap();
     let origin = now(MONOTONIC);
     let last = Arc::new(Mutex::new(0u64));

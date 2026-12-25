@@ -81,6 +81,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -106,15 +108,17 @@ jobs:
           path: firmware/
 
       - name: Link libkrunfw against the baseline
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           mkdir -p build
-          cc -fPIC -DABI_VERSION=${{ env.LIBKRUNFW_ABI }} -shared \
-            -Wl,-soname,libkrunfw.so.${{ env.LIBKRUNFW_ABI }} \
-            -o build/${{ inputs.libkrunfw_file }} firmware/kernel.c
-          strip build/${{ inputs.libkrunfw_file }}
+          cc -fPIC "-DABI_VERSION=$LIBKRUNFW_ABI" -shared \
+            "-Wl,-soname,libkrunfw.so.$LIBKRUNFW_ABI" \
+            -o "build/$LIBKRUNFW_FILE" firmware/kernel.c
+          strip "build/$LIBKRUNFW_FILE"
           cd build
-          ln -sf ${{ inputs.libkrunfw_file }} libkrunfw.so.${{ env.LIBKRUNFW_ABI }}
-          ln -sf libkrunfw.so.${{ env.LIBKRUNFW_ABI }} libkrunfw.so
+          ln -sf "$LIBKRUNFW_FILE" "libkrunfw.so.$LIBKRUNFW_ABI"
+          ln -sf "libkrunfw.so.$LIBKRUNFW_ABI" libkrunfw.so
 
       - name: Build msb
         run: |
@@ -122,16 +126,20 @@ jobs:
           cp target/release/msb build/msb
 
       - name: Verify runtime and glibc baseline
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           build/msb --version
           python3 scripts/ci/validate_linux_glibc.py \
-            --max-version ${{ env.LINUX_GLIBC_BASELINE }} \
-            build/agentd build/msb build/${{ inputs.libkrunfw_file }}
+            --max-version "$LINUX_GLIBC_BASELINE" \
+            build/agentd build/msb "build/$LIBKRUNFW_FILE"
 
       - name: Smoke test installed runtime discovery
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           python3 scripts/smoke/cli/runtime-discovery.py \
-            --msb build/msb --libkrunfw build/${{ inputs.libkrunfw_file }}
+            --msb build/msb --libkrunfw "build/$LIBKRUNFW_FILE"
 
       - name: Upload runtime artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -153,6 +161,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -187,6 +197,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -206,11 +218,13 @@ jobs:
           path: build/
 
       - name: Build and validate Go FFI
+        env:
+          GO_FFI_FILE: ${{ inputs.go_ffi_file }}
         run: |
           cargo build --release -p microsandbox-go
           python3 scripts/ci/validate_linux_glibc.py \
-            --max-version ${{ env.LINUX_GLIBC_BASELINE }} \
-            target/release/${{ inputs.go_ffi_file }}
+            --max-version "$LINUX_GLIBC_BASELINE" \
+            "target/release/$GO_FFI_FILE"
 
       - name: Upload Go FFI artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -228,6 +242,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -254,20 +270,25 @@ jobs:
 
       - name: Build Node native binding
         working-directory: sdk/node-ts
+        env:
+          NAPI_TARGET: ${{ inputs.napi_target }}
         run: |
           node scripts/prune-platform-optional-deps.mjs
           npm ci
-          npm run build:native -- --target ${{ inputs.napi_target }}
+          npm run build:native -- --target "$NAPI_TARGET"
           node -e 'require("./native/index.cjs")'
 
       - name: Prepare and validate Node packages
         working-directory: sdk/node-ts
+        env:
+          NPM_DIR: ${{ inputs.npm_dir }}
+          NODE_FILE: ${{ inputs.node_file }}
         run: |
           npm run build:ts
-          node scripts/prepare-platform-package.mjs ${{ inputs.npm_dir }}
+          node scripts/prepare-platform-package.mjs "$NPM_DIR"
           python3 ../../scripts/ci/validate_linux_glibc.py \
-            --max-version ${{ env.LINUX_GLIBC_BASELINE }} \
-            native/${{ inputs.node_file }} npm/${{ inputs.npm_dir }}
+            --max-version "$LINUX_GLIBC_BASELINE" \
+            "native/$NODE_FILE" "npm/$NPM_DIR"
 
           # Install exactly the tarballs that will be published, without relying
           # on a source-tree override or already-published dependency versions.
@@ -280,7 +301,7 @@ jobs:
             npm pack --silent --pack-destination "$pack_dir"
           )
           platform_tarball=$(
-            cd npm/${{ inputs.npm_dir }}
+            cd "npm/$NPM_DIR"
             npm pack --silent --pack-destination "$pack_dir"
           )
           cd "$consumer_dir"
@@ -310,6 +331,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
@@ -329,12 +352,14 @@ jobs:
           path: build/
 
       - name: Stage runtime bundle
+        env:
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
         run: |
           mkdir -p sdk/python/microsandbox/_bundled/bin sdk/python/microsandbox/_bundled/lib
           # GitHub artifact archives normalize every file to 0644. Restore the
           # runtime mode explicitly before maturin records it in the wheel.
           install -m 755 build/msb sdk/python/microsandbox/_bundled/bin/msb
-          install -m 644 build/${{ inputs.libkrunfw_file }} sdk/python/microsandbox/_bundled/lib/
+          install -m 644 "build/$LIBKRUNFW_FILE" sdk/python/microsandbox/_bundled/lib/
 
       - name: Build Python wheel
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
@@ -382,19 +407,26 @@ jobs:
           path: bundle/go/
 
       - name: Stage platform artifacts
+        env:
+          TARGET: ${{ inputs.target }}
+          LIBKRUNFW_FILE: ${{ inputs.libkrunfw_file }}
+          LIBKRUNFW_ASSET: ${{ inputs.libkrunfw_asset }}
+          ARCH: ${{ inputs.arch }}
+          GO_FFI_FILE: ${{ inputs.go_ffi_file }}
+          GO_BUNDLE_NAME: ${{ inputs.go_bundle_name }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
           # Preserve an executable msb entry in the release tarball after the
           # runtime artifact round trip normalized it to 0644.
           chmod 755 bundle/runtime/msb
-          cp bundle/runtime/msb artifacts/msb-${{ inputs.target }}
-          cp bundle/metrics/msb-metrics artifacts/msb-metrics-${{ inputs.target }}
-          cp bundle/runtime/${{ inputs.libkrunfw_file }} artifacts/${{ inputs.libkrunfw_asset }}
-          cp bundle/runtime/agentd artifacts/agentd-${{ inputs.arch }}
-          tar -czf artifacts/microsandbox-${{ inputs.target }}.tar.gz \
-            -C bundle/runtime msb ${{ inputs.libkrunfw_file }}
-          cp bundle/go/${{ inputs.go_ffi_file }} artifacts/${{ inputs.go_bundle_name }}
+          cp bundle/runtime/msb "artifacts/msb-$TARGET"
+          cp bundle/metrics/msb-metrics "artifacts/msb-metrics-$TARGET"
+          cp "bundle/runtime/$LIBKRUNFW_FILE" "artifacts/$LIBKRUNFW_ASSET"
+          cp bundle/runtime/agentd "artifacts/agentd-$ARCH"
+          tar -czf "artifacts/microsandbox-$TARGET.tar.gz" \
+            -C bundle/runtime msb "$LIBKRUNFW_FILE"
+          cp "bundle/go/$GO_FFI_FILE" "artifacts/$GO_BUNDLE_NAME"
 
       - name: Upload platform artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

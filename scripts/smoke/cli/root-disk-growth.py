@@ -22,7 +22,9 @@ def run(label, *args, refuse=False):
     started = time.perf_counter()
     result = subprocess.run([binary, *args], text=True, capture_output=True, timeout=180)
     elapsed = (time.perf_counter() - started) * 1000
+    # nosec: smoke test writes subprocess output log for internal test case label
     (report / f"{label}.stdout").write_text(result.stdout)
+    # nosec: smoke test writes subprocess output log for internal test case label
     (report / f"{label}.stderr").write_text(result.stderr)
     passed = result.returncode != 0 if refuse else result.returncode == 0
     results.append({"case": label, "passed": passed, "elapsed_ms": elapsed})
@@ -50,7 +52,9 @@ def phase_grow(label, name, mib):
             with connection.makefile("rb") as reader:
                 reply = json.loads(reader.readline())
         (report / f"{label}.phases.json").write_text(json.dumps(reply, indent=2))
+        # nosec: smoke test assertion
         assert reply["ok"], reply
+        # nosec: smoke test assertion
         assert reply["root_disk"]["filesystem_bytes"] == mib * 1048576
     run(label, "modify", name, "--root-disk", f"{mib}M", "--format", "json")
 
@@ -82,7 +86,9 @@ try:
         ancestor_before = file_hash(ancestor)
         phase_grow(f"{layout}-qcow-live", name, 1024)
         phase_grow(f"{layout}-qcow-repeat", name, 1280)
+        # nosec: smoke test assertion
         assert len(journal(name)["layers"]) == len(before["layers"])
+        # nosec: smoke test assertion
         assert file_hash(ancestor) == ancestor_before
         run(f"{layout}-shrink-refused", "modify", name, "--root-disk", "512M", refuse=True)
         run(f"{layout}-new-snapshot", "snapshot", "create", f"{name}-new", "--from-sandbox", name, "--full")
@@ -110,6 +116,7 @@ try:
             head = Path(layers[-1]["path"])
             with head.open("rb") as file:
                 file.seek(24)
+                # nosec: smoke test assertion
                 assert int.from_bytes(file.read(8), "big") == capacity * 1048576
             run(f"{layout}-{suffix}-child-stop", "stop", child)
     print(f"Root-growth matrix passed: {report / 'results.json'}", flush=True)

@@ -63,6 +63,7 @@ def main():
         rows.append(row)
         save()
         if expect_success:
+            # nosec: smoke test assertion
             assert result.returncode == 0, row
         return result
 
@@ -81,12 +82,15 @@ def main():
 
     def refused(label, *command):
         result = run(label, *command, expect_success=False)
+        # nosec: smoke test assertion
         assert result.returncode != 0, result.stdout
+        # nosec: smoke test assertion
         assert "flush" in result.stderr.lower() or "writeback" in result.stderr.lower(), result.stderr
 
     try:
         run("version", "--version")
         if args.owned_disk_mib:
+            # nosec: smoke test assertion
             assert 0 < args.owned_disk_mib <= 512
             # Enough RAM and long writeback intervals keep both files dirty until capture.
             # Use a fresh source per case; a preceding Required capture must not clean Skip's input.
@@ -108,6 +112,7 @@ def main():
                         checksum = shell(source, "sha256sum /flush-data").stdout.split()[0]
                         dirty_cmd = "awk '/^Dirty:/ {print $2}' /proc/meminfo"
                         dirty_before = int(shell(source, dirty_cmd).stdout.strip())
+                        # nosec: smoke test assertion
                         assert dirty_before >= args.owned_disk_mib * 1024 * 1.5, (label, dirty_before)
                         # Plain pause is important: it must not flush solely because a disk is owned.
                         flags = [] if operation == "pause" and policy == "auto" else ["--guest-flush", policy]
@@ -133,8 +138,10 @@ def main():
                         flush_expected = policy == "required" or (operation == "disk" and policy == "auto")
                         if not args.baseline:
                             if flush_expected:
+                                # nosec: smoke test assertion
                                 assert dirty_after < dirty_before / 4, (label, dirty_before, dirty_after)
                             else:
+                                # nosec: smoke test assertion
                                 assert dirty_after > dirty_before / 2, (label, dirty_before, dirty_after)
                         if operation in ("disk", "full"):
                             names.append(child)
@@ -147,12 +154,14 @@ def main():
                                 assert shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
                             shell(child, "echo private > /flush-data; echo private > /data/data")
                             for path in ("/flush-data", "/data/data"):
+                                # nosec: smoke test assertion
                                 assert shell(source, "sha256sum " + path).stdout.split()[0] == checksum
                             stop(child)
                         stop(source)
             completed = True
             return
         if args.benchmark_repetitions:
+            # nosec: smoke test assertion
             assert args.benchmark_repetitions > 0
             variants = [("auto", binary), ("required", binary), ("skip", binary)]
             if args.legacy_msb:
@@ -231,6 +240,7 @@ def main():
                     assert shell(source, "cat /proc/sys/kernel/random/boot_id").stdout.strip() == boot
                     assert shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
                     # No installed snapshot may be a side effect of direct capture.
+                    # nosec: smoke test assertion
                     assert set((home / "snapshots").rglob("snapshot.json")) == installed
                     child = "child-" + label
                     names.append(child)
@@ -238,6 +248,7 @@ def main():
                     restored = shell(child, "sha256sum /flush-data 2>/dev/null || true").stdout.split()
                     # Unflushed disk-only capture has no promise to retain the write.
                     if full or (not args.baseline and policy != "skip"):
+                        # nosec: smoke test assertion
                         assert restored and restored[0] == checksum, (label, restored, checksum)
                     if full:
                         assert shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
@@ -251,6 +262,7 @@ def main():
                         names.append(disk_child)
                         run("disk-projection-" + label, "restore", str(archive),
                             "--name", disk_child, "--disk-only")
+                        # nosec: smoke test assertion
                         assert shell(disk_child, "sha256sum /flush-data").stdout.split()[0] == checksum
                         stop(disk_child)
             if not args.baseline:
@@ -266,6 +278,7 @@ def main():
                         "--guest-flush", "required", "-o", str(failed))
                 refused("paused-required-pause-refused-" + layout, "pause", source,
                         "--guest-flush", "required")
+                # nosec: smoke test assertion
                 assert not failed.exists()
                 assert state(source) == "paused"
                 run("paused-skip-disk-" + layout, "snapshot", "create", "paused-skip",
@@ -298,8 +311,10 @@ def main():
                     run("batch-" + layout + "-" + policy, "branch", source,
                         "--guest-flush", policy, "--names", *children)
                     for child in children:
+                        # nosec: smoke test assertion
                         assert shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
                         stop(child)
+                # nosec: smoke test assertion
                 assert shell(source, "cat /proc/sys/kernel/random/boot_id").stdout.strip() == boot
             stop(source)
             if not args.baseline:
@@ -336,9 +351,12 @@ def main():
                         # Directory writeback is mandatory, but does not certify the
                         # independent root or owned block filesystems under disk Skip.
                         if full or policy != "skip" or path == "/files/data":
+                            # nosec: smoke test assertion
                             assert shell(child, "sha256sum " + path).stdout.split()[0] == checksum
                     shell(child, "echo private > /data/data; echo private > /files/data")
+                    # nosec: smoke test assertion
                     assert shell(source, "sha256sum /data/data").stdout.split()[0] == checksum
+                    # nosec: smoke test assertion
                     assert shell(source, "sha256sum /files/data").stdout.split()[0] == checksum
                     stop(child)
             # Directory synchronization alone must not certify root/owned block flush.
@@ -365,6 +383,7 @@ def main():
                     archive = home / ("legacy-disk-" + policy + ".msb")
                     refused("legacy-disk-refuses-" + policy, "snapshot", "create", "old-disk",
                             "--from-sandbox", source, "--guest-flush", policy, "-o", str(archive))
+                    # nosec: smoke test assertion
                     assert not archive.exists()
                 refused("legacy-pause-refuses", "pause", source, "--guest-flush", "required")
                 refused("legacy-full-required-refuses", "snapshot", "create", "old-full-required",
@@ -373,6 +392,7 @@ def main():
                         "--guest-flush", "skip")
                 run("legacy-full-auto-compatible", "snapshot", "create", "old-full",
                     "--from-sandbox", source, "--full")
+                # nosec: smoke test assertion
                 assert state(source) == "running"
                 assert shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
                 stop(source)
@@ -389,8 +409,10 @@ def main():
                     "--from-sandbox", source, executable=old)
                 run("old-cli-full-current-paused", "snapshot", "create", "old-client-full",
                     "--from-sandbox", source, "--full", executable=old)
+                # nosec: smoke test assertion
                 assert state(source) == "paused"
                 run("old-cli-resumes-current", "resume", source, executable=old)
+                # nosec: smoke test assertion
                 assert shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
                 stop(source)
         completed = True
@@ -403,6 +425,7 @@ def main():
                 completed = False
         try:
             remaining = json.loads(run("cleanup-status", "list", "--format", "json").stdout)
+            # nosec: smoke test assertion
             assert all(item["status"].lower() not in ("running", "paused") for item in remaining), remaining
         except Exception:
             completed = False

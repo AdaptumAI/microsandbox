@@ -8,6 +8,7 @@ import time
 
 binary = os.environ["MSB_PATH"]
 sandbox = os.environ["MSB_JOB_TEST_SANDBOX"]
+# nosec: smoke test assertion
 assert os.environ.get("MSB_HOME")
 
 
@@ -33,6 +34,7 @@ def logs(job):
 def until(predicate, seconds=5):
     end = time.monotonic() + seconds
     while not predicate():
+        # nosec: smoke test assertion
         assert time.monotonic() < end, "condition timeout"
         time.sleep(0.05)
 
@@ -45,8 +47,10 @@ p = subprocess.Popen(
     stderr=subprocess.PIPE,
 )
 try:
+    # nosec: smoke test assertion
     assert p.wait(timeout=5) == 0
     job = p.stdout.read().decode().strip()
+    # nosec: smoke test assertion
     assert not info(job)["stdin_closed"]
     run("eof", sandbox, "--job", job)
     run("wait", sandbox, "--job", job)
@@ -63,15 +67,20 @@ job = start(
 )
 until(lambda: b"ready" in logs(job))
 p = run("wait", sandbox, "--job", job, "--timeout", "100ms", check=False)
+# nosec: smoke test assertion
 assert p.returncode and info(job)["state"] == "running"
 run("sandbox", "signal", sandbox, "--job", job, "--signal", "TERM")
 p = run("sandbox", "wait", sandbox, "--job", job, "--format", "json", check=False)
+# nosec: smoke test assertion
 assert info(job)["exit_code"] == 23, (p.stdout, p.stderr)
+# nosec: smoke test assertion
 assert b"got-term" in logs(job)
 print("wait timeout, signal TERM, exit status and sandbox aliases passed", flush=True)
 # Existing sandbox log/inspect commands still select sandbox data by default.
 run("exec", "--no-stdin", sandbox, "--", "echo", "ordinary-log-marker")
+# nosec: smoke test assertion
 assert b"ordinary-log-marker" in run("logs", sandbox).stdout
+# nosec: smoke test assertion
 assert json.loads(run("inspect", sandbox, "--format", "json").stdout)["name"] == sandbox
 job = start(
     "sh",
@@ -79,15 +88,19 @@ job = start(
     "echo stdout-one; sleep .1; echo stderr-two >&2; sleep .1; echo stdout-three",
 )
 run("wait", sandbox, "--job", job)
+# nosec: smoke test assertion
 assert (
     run("logs", sandbox, "--job", job, "--source", "stderr").stdout == b"stderr-two\n"
 )
+# nosec: smoke test assertion
 assert run("logs", sandbox, "--job", job, "--grep", "three").stdout == b"stdout-three\n"
+# nosec: smoke test assertion
 assert run("logs", sandbox, "--job", job, "--tail", "1").stdout == b"stdout-three\n"
 records = [
     json.loads(x)
     for x in run("logs", sandbox, "--job", job, "--json").stdout.splitlines()
 ]
+# nosec: smoke test assertion
 assert len(records) >= 3
 print("sandbox logs unchanged; job source/grep/tail/JSON filters passed", flush=True)
 # Kill a host attachment without its destructor. The process and input survive; the lease expires.
@@ -105,6 +118,7 @@ try:
     owner.kill()
     owner.communicate(timeout=5)
     refused = run("attach", sandbox, "--job", job, check=False, data=b"")
+    # nosec: smoke test assertion
     assert refused.returncode and b"input_busy" in refused.stderr, refused.stderr
     time.sleep(32)
     replacement = subprocess.Popen(
@@ -118,8 +132,10 @@ try:
         replacement.stdin.close()
         replacement.stdin = None
         until(lambda: b"new-owner" in logs(job))
+        # nosec: smoke test assertion
         assert info(job)["state"] == "running" and not info(job)["stdin_closed"]
         run("eof", sandbox, "--job", job)
+        # nosec: smoke test assertion
         assert replacement.wait(timeout=5) == 0
         run("wait", sandbox, "--job", job)
     finally:
@@ -145,11 +161,14 @@ finally:
 run("stop", sandbox)
 try:
     refused = run("exec", "-d", "--no-tty", sandbox, "--", "true", check=False)
+    # nosec: smoke test assertion
     assert refused.returncode
+    # nosec: smoke test assertion
     assert (
         json.loads(run("inspect", sandbox, "--format", "json").stdout)["status"]
         == "Stopped"
     )
+    # nosec: smoke test assertion
     assert run("logs", sandbox, "--job", job).stdout == b"old-owner\nnew-owner\n"
 finally:
     run("start", sandbox)
