@@ -1064,6 +1064,7 @@ pub fn read_file_from_erofs(image_path: &Path, file_path: &str) -> io::Result<Ve
 }
 
 pub fn entry_info_from_erofs(image_path: &Path, file_path: &str) -> io::Result<ErofsEntryInfo> {
+    // nosec: caller-supplied host EROFS image path is an explicit library API input with no base-directory constraint
     let file = std::fs::File::open(image_path)?;
     let mut reader = ErofsReader::new(file)?;
     reader.entry_info(file_path)

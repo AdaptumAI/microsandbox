@@ -273,6 +273,7 @@ fn cached_archive_matches_pair(msb_destination: &Path, library_destination: &Pat
 
 #[cfg(feature = "download-binaries")]
 fn installed_msb_version(path: &Path) -> Option<String> {
+    // nosec: build script invokes the resolved MSB_HOME msb binary with a hardcoded --version flag and no shell
     let output = std::process::Command::new(path)
         .arg("--version")
         .output()

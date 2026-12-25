@@ -1163,6 +1163,7 @@ impl ExecSession {
         workload_placement: Option<WorkloadPlacement>,
     ) -> AgentdResult<Self> {
         let output_window = OutputWindow::new(req.output_window)?;
+        // nosec: in-guest agentd executes caller-requested programs directly via execve without a shell
         let mut cmd = Command::new(&req.cmd);
         cmd.args(&req.args)
             .stdin(Stdio::piped())

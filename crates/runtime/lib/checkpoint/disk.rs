@@ -1347,6 +1347,7 @@ fn valid_id(value: &str, prefix: &str) -> bool {
 
 fn sync_directory(path: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
+    // nosec: private helper opens internal checkpoint directories solely to fsync metadata
     File::open(path)?.sync_all()?;
     #[cfg(not(unix))]
     let _ = path;

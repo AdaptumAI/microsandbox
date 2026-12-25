@@ -75,16 +75,20 @@ jobs:
 
       - name: Test agentd (Linux)
         if: inputs.os == 'linux'
+        env:
+          AGENTD_TARGET: ${{ inputs.agentd_target }}
         run: |
-          rustup target add --toolchain stable ${{ inputs.agentd_target }}
-          cargo +stable test --manifest-path crates/agentd/Cargo.toml --target ${{ inputs.agentd_target }}
+          rustup target add --toolchain stable "$AGENTD_TARGET"
+          cargo +stable test --manifest-path crates/agentd/Cargo.toml --target "$AGENTD_TARGET"
 
       - name: Test privileged agentd resource limits (Linux)
         if: inputs.os == 'linux'
+        env:
+          AGENTD_TARGET: ${{ inputs.agentd_target }}
         run: |
           cargo +stable test --manifest-path crates/agentd/Cargo.toml \
-            --target ${{ inputs.agentd_target }} \
-            --config 'target.${{ inputs.agentd_target }}.runner = ["bash", "${{ github.workspace }}/scripts/ci/run-agentd-privileged-tests.sh"]' \
+            --target "$AGENTD_TARGET" \
+            --config "target.${AGENTD_TARGET}.runner = [\"bash\", \"${GITHUB_WORKSPACE}/scripts/ci/run-agentd-privileged-tests.sh\"]" \
             --lib nonroot_rlimits -- --ignored
 
       - name: Set up mold (Linux host link)

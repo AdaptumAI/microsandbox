@@ -708,6 +708,7 @@ fn apply_fix(fix: &microsandbox::setup::Fix, assume_yes: bool) -> anyhow::Result
 
     for command in &fix.commands {
         let spinner = ui::Spinner::start("Applying", &command.display());
+        // nosec: FixCommand values are hardcoded internal remediation commands executed without a shell after confirmation
         match Command::new(&command.program).args(&command.args).status() {
             Ok(status) if status.success() => spinner.finish_success("Applied"),
             Ok(status) => {

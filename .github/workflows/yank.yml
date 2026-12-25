@@ -32,6 +32,7 @@ jobs:
       - name: Yank all workspace crates
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -uo pipefail
           fail=0
@@ -41,8 +42,8 @@ jobs:
             microsandbox-migration microsandbox-image microsandbox-filesystem \
             microsandbox-network microsandbox-metrics microsandbox-metrics-collector \
             microsandbox-runtime microsandbox microsandbox-cli; do
-            echo "Yanking $crate@${{ inputs.version }}..."
-            cargo yank --version "${{ inputs.version }}" "$crate" || fail=1
+            echo "Yanking $crate@$VERSION..."
+            cargo yank --version "$VERSION" "$crate" || fail=1
           done
           exit $fail
 
@@ -57,6 +58,7 @@ jobs:
       - name: Unpublish (or deprecate) each package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -uo pipefail
           fail=0
@@ -69,14 +71,14 @@ jobs:
             "@superradcompany/microsandbox-linux-x64-gnu" \
             "@superradcompany/microsandbox-win32-arm64-msvc" \
             "@superradcompany/microsandbox-win32-x64-msvc"; do
-            echo "Unpublishing $pkg@${{ inputs.version }}..."
-            if ! npm view "$pkg@${{ inputs.version }}" version >/dev/null 2>&1; then
-              echo "$pkg@${{ inputs.version }} already gone — skipping"
+            echo "Unpublishing $pkg@$VERSION..."
+            if ! npm view "$pkg@$VERSION" version >/dev/null 2>&1; then
+              echo "$pkg@$VERSION already gone — skipping"
               continue
             fi
-            if ! npm unpublish "$pkg@${{ inputs.version }}" --force; then
+            if ! npm unpublish "$pkg@$VERSION" --force; then
               echo "unpublish refused for $pkg — deprecating instead"
-              npm deprecate "$pkg@${{ inputs.version }}" \
+              npm deprecate "$pkg@$VERSION" \
                 "yanked: contains breaking changes; use the previous release" || fail=1
             fi
             npm dist-tag ls "$pkg" || true
@@ -86,11 +88,12 @@ jobs:
         if: always() && inputs.latest_fallback != ''
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          LATEST_FALLBACK: ${{ inputs.latest_fallback }}
         run: |
           # unpublish is refused for packages with registry dependents; the
           # deprecation only warns, and `latest` keeps serving the yanked
           # version to plain `npm install` until re-pointed.
-          npm dist-tag add "microsandbox@${{ inputs.latest_fallback }}" latest
+          npm dist-tag add "microsandbox@$LATEST_FALLBACK" latest
           npm dist-tag ls microsandbox
 
   ghcr-yank:
@@ -100,13 +103,14 @@ jobs:
       - name: Delete container versions tagged with the target
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -uo pipefail
           for pkg in microsandbox; do
             ids=$(gh api "orgs/superradcompany/packages/container/$pkg/versions" --paginate \
-              --jq ".[] | select(.metadata.container.tags | index(\"${{ inputs.version }}\")) | .id") || continue
+              --jq '.[] | select(.metadata.container.tags | index(env.VERSION)) | .id') || continue
             for id in $ids; do
-              echo "Deleting $pkg container version $id (tagged ${{ inputs.version }})"
+              echo "Deleting $pkg container version $id (tagged $VERSION)"
               gh api -X DELETE "orgs/superradcompany/packages/container/$pkg/versions/$id" || true
             done
           done

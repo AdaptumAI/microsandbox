@@ -271,6 +271,7 @@ fn discard(path: &Path) -> std::io::Result<()> {
 
 fn sync_dir(path: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
+    // nosec: private helper opens internal snapshot quarantine directories solely to fsync metadata
     File::open(path)?.sync_all()?;
     #[cfg(not(unix))]
     let _ = path;
