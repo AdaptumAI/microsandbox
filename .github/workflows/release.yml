@@ -1156,7 +1156,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # nosec: push step requires persisted git credentials
+      # nosemgrep # nosec: push step requires persisted git credentials
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: mintlify
@@ -1336,8 +1336,7 @@ jobs:
 
       - name: Publish shared types and protocol engine
         env:
-          # nosec: NODE_AUTH_TOKEN is scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # nosemgrep # nosec: scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
         working-directory: packages
         run: |
           node ../scripts/ci/publish-npm-package.mjs microsandbox-types/typescript
@@ -1351,8 +1350,7 @@ jobs:
 
       - name: Publish agent and control clients
         env:
-          # nosec: NODE_AUTH_TOKEN is scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # nosemgrep # nosec: scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
         working-directory: packages
         run: |
           node ../scripts/ci/publish-npm-package.mjs agent-client/typescript
@@ -1366,8 +1364,7 @@ jobs:
 
       - name: Publish platform packages
         env:
-          # nosec: NODE_AUTH_TOKEN is scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # nosemgrep # nosec: scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
         run: |
           for dir in darwin-arm64 linux-x64-gnu linux-arm64-gnu win32-x64-msvc win32-arm64-msvc; do
             echo "Publishing @superradcompany/microsandbox-$dir..."
@@ -1421,8 +1418,7 @@ jobs:
 
       - name: Publish root package
         env:
-          # nosec: NODE_AUTH_TOKEN is scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # nosemgrep # nosec: scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
         working-directory: sdk/node-ts
         run: node ../../scripts/ci/publish-npm-package.mjs .
 
@@ -1529,8 +1525,7 @@ jobs:
 
       - name: Publish MCP server
         env:
-          # nosec: NODE_AUTH_TOKEN is scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # nosemgrep # nosec: scoped only to the npm publish step; npm OIDC trusted publishing requires registry-side setup
         working-directory: mcp
         run: node ../scripts/ci/publish-npm-package.mjs .
 
@@ -1610,7 +1605,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      # nosec: push step requires persisted git credentials
+      # nosemgrep # nosec: push step requires persisted git credentials
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

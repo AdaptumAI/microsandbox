@@ -209,14 +209,14 @@ impl Drop for MappedRegion {
         // or mapped view open.
         #[cfg(unix)]
         unsafe {
-            // nosec: unmaps active shared-memory mapping owned by this guard on Drop
+            // nosemgrep // nosec: unmaps active shared-memory mapping owned by this guard on Drop
             libc::munmap(self.ptr.as_ptr().cast(), self.len);
         }
 
         #[cfg(target_os = "windows")]
         unsafe {
             UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS {
-                // nosec: unmaps active Windows file-mapping view owned by this guard on Drop
+                // nosemgrep // nosec: unmaps active Windows file-mapping view owned by this guard on Drop
                 Value: self.ptr.as_ptr().cast(),
             });
             CloseHandle(self.handle);
@@ -681,7 +681,7 @@ impl MetricsRegistry {
     }
 
     fn header(&self) -> &Header {
-        // nosec: shared-memory mapping starts with a validated aligned Header struct
+        // nosemgrep // nosec: shared-memory mapping starts with a validated aligned Header struct
         unsafe { &*(self.inner.mapping.ptr.as_ptr() as *const Header) }
     }
 
