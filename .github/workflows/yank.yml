@@ -55,8 +55,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Unpublish (or deprecate) each package
         env:
-          # nosec: NODE_AUTH_TOKEN is scoped only to the npm unpublish/dist-tag step; npm yank operations require an auth token
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # nosemgrep # nosec: scoped only to the npm unpublish/dist-tag step; npm yank requires an auth token
           VERSION: ${{ inputs.version }}
         run: |
           set -uo pipefail
@@ -86,8 +85,7 @@ jobs:
       - name: Re-point latest below the yanked version
         if: always() && inputs.latest_fallback != ''
         env:
-          # nosec: NODE_AUTH_TOKEN is scoped only to the npm unpublish/dist-tag step; npm yank operations require an auth token
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # nosemgrep # nosec: scoped only to the npm unpublish/dist-tag step; npm yank requires an auth token
           LATEST_FALLBACK: ${{ inputs.latest_fallback }}
         run: |
           # unpublish is refused for packages with registry dependents; the
