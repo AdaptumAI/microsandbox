@@ -3,6 +3,10 @@ name: Release Windows
 on:
   workflow_call:
     inputs:
+      source_sha:
+        description: Exact source commit selected by the release workflow.
+        required: true
+        type: string
       target:
         description: Release target label.
         required: true
@@ -81,6 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
 
       # Only Windows needs libkrunfw's MSVC helpers. Avoid initializing the
@@ -93,20 +98,20 @@ jobs:
         with:
           targets: ${{ inputs.rust_target }}
 
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
         with:
           cache-bin: false
           cache-targets: true
           shared-key: release-runtime-${{ inputs.target }}
 
       - name: Download kernel bundle
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.firmware_artifact }}
           path: vendor/libkrunfw/
 
       - name: Download agentd
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.agentd_artifact }}
           path: build/
@@ -139,7 +144,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           . "$env:GITHUB_WORKSPACE\vendor\libkrunfw\scripts\msvc-env.ps1"
           Set-MsvcEnvironment -Architecture $env:VS_ARCH -HostArchitecture $env:VS_HOST_ARCH
-          cargo build --release --no-default-features --features embed-binaries,net,ssh -p microsandbox-cli --target $env:RUST_TARGET
+          cargo build --release --no-default-features --features embed-binaries,net,ssh,keyring -p microsandbox-cli --target $env:RUST_TARGET
           Copy-Item "target\$env:RUST_TARGET\release\msb.exe" build\msb.exe -Force
           & build\msb.exe --version
 
@@ -148,7 +153,7 @@ jobs:
         run: python scripts/smoke/cli/runtime-discovery.py --msb build/msb.exe --libkrunfw build/libkrunfw.dll
 
       - name: Upload runtime artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: runtime-${{ inputs.target }}
           path: |
@@ -164,6 +169,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
 
       - name: Checkout libkrunfw build helpers
@@ -174,7 +180,7 @@ jobs:
         with:
           targets: ${{ inputs.rust_target }}
 
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
         with:
           cache-bin: false
           cache-targets: true
@@ -194,7 +200,7 @@ jobs:
           cargo build --release -p microsandbox-metrics-collector --target $env:RUST_TARGET
 
       - name: Upload metrics artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: metrics-${{ inputs.target }}
           path: target/${{ inputs.rust_target }}/release/msb-metrics.exe
@@ -208,6 +214,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
 
       - name: Checkout libkrunfw build helpers
@@ -218,14 +225,14 @@ jobs:
         with:
           targets: ${{ inputs.rust_target }}
 
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
         with:
           cache-bin: false
           cache-targets: true
           shared-key: release-go-${{ inputs.target }}
 
       - name: Download runtime artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: runtime-${{ inputs.target }}
           path: build/
@@ -244,7 +251,7 @@ jobs:
           cargo build --release -p microsandbox-go --target $env:RUST_TARGET
 
       - name: Upload Go FFI artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: go-ffi-${{ inputs.target }}
           path: target/${{ inputs.rust_target }}/release/microsandbox_go_ffi.dll
@@ -258,6 +265,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
 
       - name: Checkout libkrunfw build helpers
@@ -268,20 +276,20 @@ jobs:
         with:
           targets: ${{ inputs.rust_target }}
 
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
         with:
           cache-bin: false
           cache-targets: true
           shared-key: release-node-${{ inputs.target }}
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: sdk/node-ts/package-lock.json
 
       - name: Download runtime artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: runtime-${{ inputs.target }}
           path: build/
@@ -310,7 +318,7 @@ jobs:
         run: node scripts/prepare-platform-package.mjs $env:NPM_DIR
 
       - name: Upload Node SDK artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: node-sdk-${{ inputs.npm_dir }}
           path: |
@@ -330,20 +338,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:
           targets: ${{ inputs.rust_target }}
 
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
         with:
           cache-bin: false
           cache-targets: true
           shared-key: release-python-${{ inputs.target }}
 
       - name: Download runtime artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: runtime-${{ inputs.target }}
           path: build/
@@ -365,7 +374,7 @@ jobs:
           args: --release --out dist --target ${{ inputs.rust_target }}
 
       - name: Upload Python SDK wheel
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-sdk-${{ inputs.target }}
           path: sdk/python/dist/*.whl
@@ -377,19 +386,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download runtime artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: runtime-${{ inputs.target }}
           path: bundle/runtime/
 
       - name: Download metrics artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: metrics-${{ inputs.target }}
           path: bundle/metrics/
 
       - name: Download Go FFI artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: go-ffi-${{ inputs.target }}
           path: bundle/go/
@@ -414,7 +423,7 @@ jobs:
           cp bundle/go/microsandbox_go_ffi.dll "artifacts/$GO_BUNDLE_NAME"
 
       - name: Upload platform artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ inputs.target }}
           path: artifacts/
