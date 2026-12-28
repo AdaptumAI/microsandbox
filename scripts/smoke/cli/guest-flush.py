@@ -38,6 +38,10 @@ def main():
     report = home / "guest-flush-results.json"
     completed = False
 
+    def require(condition, detail=""):
+        if not condition:
+            raise AssertionError(detail)
+
     def save():
         report.write_text(json.dumps({
             "baseline": args.baseline,
@@ -118,11 +122,11 @@ def main():
                         flags = [] if operation == "pause" and policy == "auto" else ["--guest-flush", policy]
                         if operation == "pause":
                             run("measure-" + label, "pause", source, *flags)
-                            assert state(source) == "paused"
+                            require(state(source) == "paused", 'state(source) == "paused"')
                             if not args.baseline and policy != "required":
                                 refused("unflushed-paused-" + label, "snapshot", "create", "must-refuse",
                                         "--from-sandbox", source, "--guest-flush", "required")
-                                assert state(source) == "paused"
+                                require(state(source) == "paused", 'state(source) == "paused"')
                             run("resume-" + label, "resume", source)
                         elif operation == "branch":
                             names.append(child)
@@ -149,9 +153,9 @@ def main():
                         if operation != "pause":
                             if operation != "disk" or flush_expected:
                                 for path in ("/flush-data", "/data/data"):
-                                    assert shell(child, "sha256sum " + path).stdout.split()[0] == checksum
+                                    require(shell(child, "sha256sum " + path).stdout.split()[0] == checksum, 'shell(child, "sha256sum " + path).stdout.split()[0] == checksum')
                             if operation != "disk":
-                                assert shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
+                                require(shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram", 'shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"')
                             shell(child, "echo private > /flush-data; echo private > /data/data")
                             for path in ("/flush-data", "/data/data"):
                                 # nosemgrep # nosec: smoke test assertion
@@ -202,7 +206,8 @@ def main():
                                     executable=executable)
                                 rows[-1]["archive_bytes"] = archive.stat().st_size
                             if operation in ("full", "branch"):
-                                assert shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
+                                if shell(child, "cat /dev/shm/flush-marker").stdout.strip() != "retained-ram":
+                                    raise AssertionError("expected retained-ram flush-marker")
                             if operation != "pause":
                                 stop(child)
                             stop(source)
@@ -237,8 +242,8 @@ def main():
                         command += ["--guest-flush", policy]
                     installed = set((home / "snapshots").rglob("snapshot.json"))
                     run("capture-" + label, *command)
-                    assert shell(source, "cat /proc/sys/kernel/random/boot_id").stdout.strip() == boot
-                    assert shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
+                    require(shell(source, "cat /proc/sys/kernel/random/boot_id").stdout.strip() == boot, 'shell(source, "cat /proc/sys/kernel/random/boot_id").stdout.strip() == boot')
+                    require(shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram", 'shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"')
                     # No installed snapshot may be a side effect of direct capture.
                     # nosemgrep # nosec: smoke test assertion
                     assert set((home / "snapshots").rglob("snapshot.json")) == installed
@@ -251,9 +256,9 @@ def main():
                         # nosemgrep # nosec: smoke test assertion
                         assert restored and restored[0] == checksum, (label, restored, checksum)
                     if full:
-                        assert shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
+                        require(shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram", 'shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"')
                         shell(child, "echo private > /dev/shm/flush-marker")
-                        assert shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
+                        require(shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram", 'shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"')
                     else:
                         shell(child, "test ! -e /dev/shm/flush-marker")
                     stop(child)
@@ -269,7 +274,7 @@ def main():
                 # An ordinary pause does not prove a root flush, even if the empty
                 # external-mount request received a successful acknowledgement.
                 run("pause-auto-" + layout, "pause", source)
-                assert state(source) == "paused"
+                require(state(source) == "paused", 'state(source) == "paused"')
                 failed = home / (layout + "-must-not-publish.msb")
                 refused("paused-auto-disk-refused-" + layout, "snapshot", "create",
                         "unflushed", "--from-sandbox", source, "-o", str(failed))
@@ -280,12 +285,12 @@ def main():
                         "--guest-flush", "required")
                 # nosemgrep # nosec: smoke test assertion
                 assert not failed.exists()
-                assert state(source) == "paused"
+                require(state(source) == "paused", 'state(source) == "paused"')
                 run("paused-skip-disk-" + layout, "snapshot", "create", "paused-skip",
                     "--from-sandbox", source, "--guest-flush", "skip")
-                assert state(source) == "paused"
+                require(state(source) == "paused", 'state(source) == "paused"')
                 run("resume-unflushed-" + layout, "resume", source)
-                assert shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
+                require(shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram", 'shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"')
 
                 # Required pause establishes coverage reusable for both capture kinds.
                 run("pause-required-" + layout, "pause", source, "--guest-flush", "required")
@@ -296,13 +301,13 @@ def main():
                     if full:
                         command.append("--full")
                     run(label + "-" + layout, *command)
-                    assert state(source) == "paused"
+                    require(state(source) == "paused", 'state(source) == "paused"')
                 child = "paused-branch-" + layout
                 names.append(child)
                 run("branch-paused-" + layout, "branch", source, "--name", child,
                     "--guest-flush", "required")
-                assert state(source) == "paused"
-                assert shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
+                require(state(source) == "paused", 'state(source) == "paused"')
+                require(shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram", 'shell(child, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"')
                 stop(child)
                 run("resume-required-" + layout, "resume", source)
                 for policy in ("auto", "required", "skip"):
@@ -363,12 +368,12 @@ def main():
             run("pause-owned-auto", "pause", source)
             refused("capture-owned-paused-unflushed", "snapshot", "create", "owned-unflushed",
                     "--from-sandbox", source, "--guest-flush", "required")
-            assert state(source) == "paused"
+            require(state(source) == "paused", 'state(source) == "paused"')
             run("resume-owned-unflushed", "resume", source)
             run("pause-owned-required", "pause", source, "--guest-flush", "required")
             run("capture-owned-paused", "snapshot", "create", "owned-paused",
                 "--from-sandbox", source, "--guest-flush", "required")
-            assert state(source) == "paused"
+            require(state(source) == "paused", 'state(source) == "paused"')
             run("resume-owned", "resume", source)
             stop(source)
 
@@ -394,7 +399,7 @@ def main():
                     "--from-sandbox", source, "--full")
                 # nosemgrep # nosec: smoke test assertion
                 assert state(source) == "running"
-                assert shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"
+                require(shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram", 'shell(source, "cat /dev/shm/flush-marker").stdout.strip() == "retained-ram"')
                 stop(source)
                 # Reverse direction: an older CLI must still control a new runtime.
                 source = "flush-current"
