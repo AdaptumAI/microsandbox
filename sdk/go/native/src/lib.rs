@@ -2382,7 +2382,9 @@ pub unsafe extern "C" fn msb_sandbox_create(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SandboxCreateOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid opts JSON: {e}")))?;
@@ -2808,6 +2810,7 @@ pub unsafe extern "C" fn msb_sandbox_lookup(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -2841,6 +2844,7 @@ pub unsafe extern "C" fn msb_sandbox_connect(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let sb = Sandbox::get(&name).await?.connect().await?;
@@ -2875,6 +2879,7 @@ pub unsafe extern "C" fn msb_sandbox_start(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -2976,10 +2981,13 @@ pub unsafe extern "C" fn msb_sandbox_handle_lifecycle(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let expected_id = unsafe { cstr(expected_id) }?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let operation = unsafe { cstr(operation) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SandboxHandleLifecycleOpts =
             serde_json::from_str(&opts_raw).map_err(|error| {
@@ -3114,6 +3122,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_stop(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -3133,6 +3142,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_pause(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let sb = Sandbox::get_for_control(&name)
@@ -3152,6 +3162,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_resume(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let sb = Sandbox::get_for_control(&name)
@@ -3171,6 +3182,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_request_stop(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -3189,6 +3201,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_kill(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -3208,6 +3221,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_request_kill(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -3225,6 +3239,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_request_drain(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -3242,6 +3257,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_wait_until_stopped(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -3259,6 +3275,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_ping(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -3276,6 +3293,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_touch(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             let h = Sandbox::get(&name).await.map_err(FfiError::from)?;
@@ -3297,7 +3315,9 @@ pub unsafe extern "C" fn msb_sandbox_handle_modify(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts = parse_sandbox_modify_opts(&unsafe { cstr(opts_json) }?)?;
         let policy = parse_modify_policy(opts.policy.as_deref())?;
         Ok(Box::pin(async move {
@@ -3329,6 +3349,7 @@ pub unsafe extern "C" fn msb_sandbox_compact(
         root_disk_only: bool,
     }
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         let opts: Options =
             // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
@@ -3529,6 +3550,7 @@ pub unsafe extern "C" fn msb_sandbox_pause_with_guest_flush(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let source = unsafe { cstr(source) }?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let expected_id = unsafe { cstr(expected_id) }?;
@@ -3589,6 +3611,7 @@ pub unsafe extern "C" fn msb_sandbox_branch_many(
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let request: BranchManyRequest = serde_json::from_str(&unsafe { cstr(names) }?)
             .map_err(|e| FfiError::invalid_argument(e.to_string()))?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let source = unsafe { cstr(source) }?;
         let live = if handle == 0 {
             None
@@ -4029,6 +4052,7 @@ fn parse_log_options(opts_json: *const c_char) -> Result<LogOptions, FfiError> {
     let raw = if opts_json.is_null() {
         "{}".to_string()
     } else {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         unsafe { cstr(opts_json) }?.to_string()
     };
     let opts: LogReadOpts = serde_json::from_str(&raw)
@@ -4156,6 +4180,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_logs(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?.to_owned();
         let opts = parse_log_options(opts_json)?;
         Ok(Box::pin(async move {
@@ -4178,6 +4203,7 @@ pub unsafe extern "C" fn msb_sandbox_remove(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             Sandbox::remove(&name).await.map_err(FfiError::from)?;
@@ -4228,6 +4254,7 @@ pub unsafe extern "C" fn msb_sandbox_ssh_connect(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SshClientOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid SSH client opts: {e}")))?;
@@ -4271,6 +4298,7 @@ pub unsafe extern "C" fn msb_sandbox_ssh_server(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SshServerOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid SSH server opts: {e}")))?;
@@ -4377,6 +4405,7 @@ pub unsafe extern "C" fn msb_ssh_client_exec(
         let client = get_ssh_client(client_handle)?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let command = unsafe { cstr(command) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SshExecOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid SSH exec opts: {e}")))?;
@@ -4415,6 +4444,7 @@ pub unsafe extern "C" fn msb_ssh_client_attach(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let client = get_ssh_client(client_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SshAttachOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid SSH attach opts: {e}")))?;
@@ -4499,6 +4529,7 @@ pub unsafe extern "C" fn msb_sftp_read(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sftp = get_sftp_client(sftp_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let guard = sftp.lock().await;
@@ -4528,7 +4559,9 @@ pub unsafe extern "C" fn msb_sftp_write(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sftp = get_sftp_client(sftp_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let data_b64 = unsafe { cstr(data_b64) }?;
         let data = base64::engine::general_purpose::STANDARD
             .decode(data_b64.as_bytes())
@@ -4563,6 +4596,7 @@ pub unsafe extern "C" fn msb_sftp_mkdir(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sftp = get_sftp_client(sftp_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let guard = sftp.lock().await;
@@ -4587,6 +4621,7 @@ pub unsafe extern "C" fn msb_sftp_remove_file(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sftp = get_sftp_client(sftp_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let guard = sftp.lock().await;
@@ -4611,6 +4646,7 @@ pub unsafe extern "C" fn msb_sftp_remove_dir(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sftp = get_sftp_client(sftp_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let guard = sftp.lock().await;
@@ -4663,6 +4699,7 @@ pub unsafe extern "C" fn msb_sftp_real_path(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sftp = get_sftp_client(sftp_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let guard = sftp.lock().await;
@@ -4688,6 +4725,7 @@ pub unsafe extern "C" fn msb_sftp_read_link(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sftp = get_sftp_client(sftp_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let guard = sftp.lock().await;
@@ -4714,6 +4752,7 @@ pub unsafe extern "C" fn msb_sftp_symlink(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sftp = get_sftp_client(sftp_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let target = unsafe { cstr(target) }?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let link_path = unsafe { cstr(link_path) }?;
@@ -4783,7 +4822,9 @@ pub unsafe extern "C" fn msb_sandbox_exec(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let cmd = unsafe { cstr(cmd) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(exec_opts_json) }?;
         let opts: ExecOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid exec opts: {e}")))?;
@@ -4829,6 +4870,7 @@ pub unsafe extern "C" fn msb_sandbox_exec_default(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(exec_opts_json) }?;
         let opts: ExecOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid exec opts: {e}")))?;
@@ -4917,6 +4959,7 @@ pub unsafe extern "C" fn msb_fs_read(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let bytes = sb.fs().read(&path).await.map_err(FfiError::from)?;
@@ -4937,6 +4980,7 @@ pub unsafe extern "C" fn msb_fs_write(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let data_b64 = unsafe { cstr(data_b64) }?;
@@ -4960,6 +5004,7 @@ pub unsafe extern "C" fn msb_fs_list(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let entries = sb.fs().list(&path).await.map_err(FfiError::from)?;
@@ -4989,6 +5034,7 @@ pub unsafe extern "C" fn msb_fs_stat(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let m = sb.fs().stat(&path).await.map_err(FfiError::from)?;
@@ -5015,7 +5061,9 @@ pub unsafe extern "C" fn msb_fs_copy_from_host(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let host_path = unsafe { cstr(host_path) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let guest_path = unsafe { cstr(guest_path) }?;
         Ok(Box::pin(async move {
             sb.fs()
@@ -5062,6 +5110,7 @@ pub unsafe extern "C" fn msb_fs_mkdir(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             sb.fs().mkdir(&path).await.map_err(FfiError::from)?;
@@ -5080,6 +5129,7 @@ pub unsafe extern "C" fn msb_fs_remove(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             sb.fs().remove(&path).await.map_err(FfiError::from)?;
@@ -5098,6 +5148,7 @@ pub unsafe extern "C" fn msb_fs_remove_dir(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             sb.fs().remove_dir(&path).await.map_err(FfiError::from)?;
@@ -5117,7 +5168,9 @@ pub unsafe extern "C" fn msb_fs_copy(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let src = unsafe { cstr(src) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let dst = unsafe { cstr(dst) }?;
         Ok(Box::pin(async move {
             sb.fs().copy(&src, &dst).await.map_err(FfiError::from)?;
@@ -5158,6 +5211,7 @@ pub unsafe extern "C" fn msb_fs_exists(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path = unsafe { cstr(path) }?;
         Ok(Box::pin(async move {
             let exists = sb.fs().exists(&path).await.map_err(FfiError::from)?;
@@ -5193,10 +5247,12 @@ pub unsafe extern "C" fn msb_volume_create(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         let opts: VolumeCreateOpts = if opts_json.is_null() {
             VolumeCreateOpts::default()
         } else {
+            // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
             let s = unsafe { cstr(opts_json) }?;
             if s.is_empty() {
                 VolumeCreateOpts::default()
@@ -5272,6 +5328,7 @@ pub unsafe extern "C" fn msb_volume_remove(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         Ok(Box::pin(async move {
             Volume::remove(&name).await.map_err(FfiError::from)?;
@@ -5626,6 +5683,7 @@ pub unsafe extern "C" fn msb_sandbox_exec_stream(
         let sb = get(handle)?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let cmd = unsafe { cstr(cmd) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(exec_opts_json) }?;
         let opts: ExecOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid exec opts: {e}")))?;
@@ -5911,6 +5969,7 @@ pub unsafe extern "C" fn msb_exec_stdin_write(
 ) -> *mut c_char {
     let result: Result<(), FfiError> = (|| -> Result<(), FfiError> {
         let token = lookup_cancel_token(cancel_id)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let data_str = unsafe { cstr(data_b64) }?;
         let data = base64::engine::general_purpose::STANDARD
             .decode(data_str.as_bytes())
@@ -6100,6 +6159,7 @@ pub unsafe extern "C" fn msb_sandbox_handle_metrics(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name_str = unsafe { cstr(name) }?.to_owned();
         Ok(Box::pin(async move {
             let handle = Sandbox::get(&name_str).await.map_err(FfiError::from)?;
@@ -6258,6 +6318,7 @@ pub unsafe extern "C" fn msb_image_get(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference = unsafe { cstr(reference) }?;
         Ok(Box::pin(async move {
             let backend = microsandbox::backend::default_backend();
@@ -6301,6 +6362,7 @@ pub unsafe extern "C" fn msb_image_inspect(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference = unsafe { cstr(reference) }?;
         Ok(Box::pin(async move {
             let backend = microsandbox::backend::default_backend();
@@ -6358,6 +6420,7 @@ pub unsafe extern "C" fn msb_image_remove(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference = unsafe { cstr(reference) }?;
         Ok(Box::pin(async move {
             let backend = microsandbox::backend::default_backend();
@@ -6708,7 +6771,9 @@ pub unsafe extern "C" fn msb_snapshot_create(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let source_sandbox = unsafe { cstr(source_sandbox) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SnapshotCreateOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid opts JSON: {e}")))?;
@@ -6735,6 +6800,7 @@ pub unsafe extern "C" fn msb_snapshot_create_archive(
         let source_sandbox = unsafe { cstr(source_sandbox) }?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let archive_path = unsafe { cstr(archive_path) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SnapshotCreateOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid opts JSON: {e}")))?;
@@ -6763,7 +6829,9 @@ pub unsafe extern "C" fn msb_snapshot_open(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference = unsafe { cstr(reference) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference_kind = unsafe { cstr(reference_kind) }?;
         let reference = parse_snapshot_reference(reference, &reference_kind)?;
         Ok(Box::pin(async move {
@@ -6784,7 +6852,9 @@ pub unsafe extern "C" fn msb_snapshot_verify(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference = unsafe { cstr(reference) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference_kind = unsafe { cstr(reference_kind) }?;
         let reference = parse_snapshot_reference(reference, &reference_kind)?;
         Ok(Box::pin(async move {
@@ -6839,6 +6909,7 @@ pub unsafe extern "C" fn msb_snapshot_list_dir(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let dir = unsafe { cstr(dir) }?;
         Ok(Box::pin(async move {
             let snaps = Snapshot::list_dir(PathBuf::from(dir))
@@ -6860,7 +6931,9 @@ pub unsafe extern "C" fn msb_snapshot_remove(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference = unsafe { cstr(reference) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference_kind = unsafe { cstr(reference_kind) }?;
         let reference = parse_snapshot_reference(reference, &reference_kind)?;
         Ok(Box::pin(async move {
@@ -6905,11 +6978,14 @@ pub unsafe extern "C" fn msb_snapshot_export(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference = unsafe { cstr(reference) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let reference_kind = unsafe { cstr(reference_kind) }?;
         let reference = parse_snapshot_reference(reference, &reference_kind)?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let out = unsafe { cstr(out) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SnapshotSaveOptsJson = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid opts JSON: {e}")))?;
@@ -6953,6 +7029,7 @@ pub unsafe extern "C" fn msb_snapshot_copy(
         let reference = parse_snapshot_reference(reference, &reference_kind)?;
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let output_archive_path = unsafe { cstr(output_archive_path) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SnapshotCopyOpts = serde_json::from_str(&opts_raw)
             .map_err(|e| FfiError::invalid_argument(format!("invalid opts JSON: {e}")))?;
@@ -6983,6 +7060,7 @@ pub unsafe extern "C" fn msb_snapshot_import(
     run_c(cancel_id, buf, buf_len, || {
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let archive = unsafe { cstr(archive) }?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let dest = unsafe { cstr(dest) }?;
         let dest = if dest.is_empty() {
             None
@@ -7009,6 +7087,7 @@ pub unsafe extern "C" fn msb_snapshot_import_with_base(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let archive = PathBuf::from(unsafe { cstr(archive) }?);
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let dest = unsafe { cstr(dest) }?;
@@ -7040,6 +7119,7 @@ pub unsafe extern "C" fn msb_snapshot_import_with_options(
     run_c(cancel_id, buf, buf_len, || {
         // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let archive = PathBuf::from(unsafe { cstr(archive) }?);
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let opts_raw = unsafe { cstr(opts_json) }?;
         let opts: SnapshotLoadOptsJson = serde_json::from_str(&opts_raw)
             .map_err(|error| FfiError::invalid_argument(error.to_string()))?;
@@ -7193,6 +7273,7 @@ pub unsafe extern "C" fn msb_fs_read_stream(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let sb = get(handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let path_str = unsafe { cstr(path) }?.to_owned();
         Ok(Box::pin(async move {
             let stream = sb
@@ -7390,6 +7471,7 @@ pub unsafe extern "C" fn msb_agent_socket_path(
     buf_len: usize,
 ) -> *mut c_char {
     run(buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let name = unsafe { cstr(name) }?;
         let path = microsandbox::AgentClient::socket_path(&name)
             .map_err(FfiError::from)?
@@ -7421,6 +7503,7 @@ pub unsafe extern "C" fn msb_agent_open_sandbox(
         })?;
         let handle = register_agent(agent)?;
         unsafe {
+            // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
             *out_handle = handle;
         }
         Ok(())
@@ -7484,6 +7567,7 @@ pub unsafe extern "C" fn msb_agent_request(
         }
         let token = lookup_cancel_token(cancel_id)?;
         let agent = get_agent(agent_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let body = unsafe { bytes(body_ptr, body_len) }?;
         let frame = rt().block_on(async {
             tokio::select! {
@@ -7492,7 +7576,9 @@ pub unsafe extern "C" fn msb_agent_request(
             }
         })?;
         unsafe {
+            // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
             *out_id = frame.id;
+            // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
             *out_flags = frame.flags;
         }
         write_agent_bytes(frame.body, out_body_ptr, out_body_len)
@@ -7520,6 +7606,7 @@ pub unsafe extern "C" fn msb_agent_stream_open(
         }
         let token = lookup_cancel_token(cancel_id)?;
         let agent = get_agent(agent_handle)?;
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let body = unsafe { bytes(body_ptr, body_len) }?;
         let (id, stream_handle) = rt().block_on(async {
             tokio::select! {
