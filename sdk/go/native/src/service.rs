@@ -89,6 +89,7 @@ pub unsafe extern "C" fn msb_service_create(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let request: CreateRequest = serde_json::from_str(&unsafe { cstr(request_json) }?)
             .map_err(|error| {
                 FfiError::invalid_argument(format!("invalid service create request: {error}"))
@@ -114,6 +115,7 @@ pub unsafe extern "C" fn msb_service_get(
     buf_len: usize,
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
+        // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
         let slug = unsafe { cstr(slug) }?;
         Ok(Box::pin(async move {
             let service = Service::get(&slug).await.map_err(FfiError::from)?;
@@ -132,6 +134,7 @@ pub unsafe extern "C" fn msb_service_list(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let options: ListRequest =
+            // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
             serde_json::from_str(&unsafe { cstr(options_json) }?).map_err(|error| {
                 FfiError::invalid_argument(format!("invalid service list options: {error}"))
             })?;
@@ -176,6 +179,7 @@ pub unsafe extern "C" fn msb_service_update(
 ) -> *mut c_char {
     run_c(cancel_id, buf, buf_len, || {
         let request: CloudUpdateServiceRequest =
+            // nosemgrep // nosec: C-ABI FFI boundary validates pointers and converts caller-owned Go/C buffers
             serde_json::from_str(&unsafe { cstr(request_json) }?).map_err(|error| {
                 FfiError::invalid_argument(format!("invalid service update request: {error}"))
                     .with_change(ChangeState::Unchanged)

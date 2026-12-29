@@ -13,6 +13,12 @@ import subprocess
 import sqlite3
 
 
+def _require(condition, detail=""):
+    if not condition:
+        raise AssertionError(detail)
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
@@ -66,8 +72,8 @@ def main():
         # heartbeat or journal decoder rejection, rather than counting any failure.
         rejected = run.returncode != 0 and (
             "Is a directory" in logs or "parse root-disk state: missing field" in logs)
-        assert (runtime / "root-disk.json").read_bytes() == guard
-        assert (runtime / "heartbeat.json").is_dir()
+        _require((runtime / "root-disk.json").read_bytes() == guard, '(runtime / "root-disk.json").read_bytes() == guard')
+        _require((runtime / "heartbeat.json").is_dir(), '(runtime / "heartbeat.json").is_dir()')
         results.append(dict(release=label, operation="direct-runtime", passed=rejected))
         commands = [("list",), ("start", "guard"), ("remove", "guard"), ("snapshot", "list")]
         if not legacy:
@@ -80,10 +86,10 @@ def main():
                 run.returncode != 0 and (
                     "database schema is newer" in run.stderr.lower() or
                     "Migration file of version 'm20261030_000001_protected_sandbox_state' is missing" in run.stderr))))
-            assert canary.read_bytes() == b"protected host authority canary"
+            _require(canary.read_bytes() == b"protected host authority canary", 'canary.read_bytes() == b"protected host authority canary"')
         (output / "results.json").write_text(json.dumps(results, indent=2))
         print(label, "PASS" if all(r["passed"] for r in results if r["release"] == label) else "FAIL", flush=True)
-    assert all(row["passed"] for row in results), "see results.json for failed release cases"
+    _require(all(row["passed"] for row in results), "see results.json for failed release cases")
 
 
 if __name__ == "__main__":

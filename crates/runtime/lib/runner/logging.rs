@@ -139,6 +139,7 @@ mod tests {
     #[test]
     fn new_and_rotated_logs_are_owner_private() {
         for host_umask in [0o000, 0o022, 0o077] {
+            // nosemgrep // nosec: unit test re-executes current test binary under isolated umask
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .arg("log_umask_child")
                 .arg("--nocapture")

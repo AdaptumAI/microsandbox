@@ -49,7 +49,7 @@ impl CatalogFixture {
     fn make_read_only(&self, immutable: &Path) {
         fs::set_permissions(&self.database, fs::Permissions::from_mode(0o400)).unwrap();
         fs::set_permissions(&self.directory, fs::Permissions::from_mode(0o500)).unwrap();
-        command("chflags", &["uchg"], immutable);
+        chflags(&["uchg"], immutable);
     }
 
     async fn read(&self) -> Result<String, sqlx::Error> {
@@ -93,9 +93,18 @@ impl Drop for CatalogFixture {
 // Functions
 //--------------------------------------------------------------------------------------------------
 
-fn command(program: &str, args: &[&str], path: &Path) {
-    let output = Command::new(program).args(args).arg(path).output().unwrap();
-    assert!(output.status.success(), "{program} {args:?}: {output:?}");
+fn chflags(args: &[&str], path: &Path) {
+    let output = Command::new("chflags")
+        .args(args)
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "chflags {args:?}: {output:?}");
+}
+
+fn chmod(args: &[&str], path: &Path) {
+    let output = Command::new("chmod").args(args).arg(path).output().unwrap();
+    assert!(output.status.success(), "chmod {args:?}: {output:?}");
 }
 
 fn acl(path: &Path) -> Vec<String> {
@@ -137,7 +146,7 @@ async fn preserves_harmless_acls(on_directory: bool) {
         } else {
             &fixture.database
         };
-        command("chmod", &["+a", &entry], target);
+        chmod(&["+a", &entry], target);
         fixture.make_read_only(target);
         let before_acl = acl(target);
         assert!(!before_acl.is_empty(), "fixture must have an ACL");
@@ -184,8 +193,8 @@ async fn immutable_catalog_with_untrusted_acl_grants_is_refused() {
                 &fixture.database
             };
             // A harmless entry must not hide a later unsafe grant.
-            command("chmod", &["+a", "everyone deny delete"], target);
-            command("chmod", &["+a", entry], target);
+            chmod(&["+a", "everyone deny delete"], target);
+            chmod(&["+a", entry], target);
             fixture.make_read_only(target);
             let before_acl = acl(target);
             let before_metadata = metadata(target);
@@ -203,9 +212,8 @@ async fn immutable_catalog_with_untrusted_acl_grants_is_refused() {
 #[tokio::test]
 async fn inherit_only_grants_are_removed_before_creating_catalog_files() {
     let fixture = CatalogFixture::new().await;
-    command("chmod", &["+a", "everyone deny delete"], &fixture.directory);
-    command(
-        "chmod",
+    chmod(&["+a", "everyone deny delete"], &fixture.directory);
+    chmod(
         &[
             "+a",
             "everyone allow read,file_inherit,directory_inherit,only_inherit",

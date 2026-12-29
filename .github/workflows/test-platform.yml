@@ -64,12 +64,14 @@ jobs:
       - name: Configure Python linking
         id: python
         shell: bash
+        env:
+          INPUT_OS: ${{ inputs.os }}
         run: |
           # Rust tests embed Python. On Linux, select the interpreter whose headers and
           # shared library were installed together by apt, not a toolcache Python. On
           # macOS, resolve the runner's python3 to its versioned path: PyO3 reconfigures
           # only when PYO3_PYTHON or PATH changes, and an image upgrade changes neither.
-          if [[ "${{ inputs.os }}" == linux ]]; then
+          if [[ "$INPUT_OS" == linux ]]; then
             python=/usr/bin/python3
           else
             python=$(python3 -c 'import os, sys; print(os.path.realpath(sys.executable))')

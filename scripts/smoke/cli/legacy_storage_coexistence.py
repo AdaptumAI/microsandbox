@@ -12,6 +12,12 @@ from legacy_storage_migration import Harness, guest_check, inventory, maintenanc
 from legacy_storage_preview import repair_in_terminal
 
 
+def _require(condition, detail=""):
+    if not condition:
+        raise AssertionError(detail)
+
+
+
 def verify(args):
     maintenance = maintenance_confirmed(args)
     reserve_output(args.output)
@@ -35,20 +41,20 @@ def verify(args):
                   'test "$(cat /dev/shm/coexistence)" = old-still-running')
         attempted = new.run("migration-with-unrelated-old-vm", "start", "legacy-target", required=False)
         if sys.platform == "darwin":
-            assert 0 < attempted.returncode < 124 and "explicit maintenance recovery" in attempted.stderr, attempted.stderr
+            _require(0 < attempted.returncode < 124 and "explicit maintenance recovery" in attempted.stderr, attempted.stderr)
             # Noninteractive repair cannot stop a known peer or claim maintenance consent.
             confirmed = new.run("scripted-repair-keeps-live-peer", "self", "repair", "--sandbox", "legacy-target",
                                 required=False)
-            assert 0 < confirmed.returncode < 124 and "legacy-peer" in confirmed.stderr, confirmed.stderr
-            assert before == inventory(target)
-            assert not (target / "state-layout.json").exists()
-            assert not (target / ".storage-migration").exists()
+            _require(0 < confirmed.returncode < 124 and "legacy-peer" in confirmed.stderr, confirmed.stderr)
+            _require(before == inventory(target), 'before == inventory(target)')
+            _require(not (target / "state-layout.json").exists(), 'not (target / "state-layout.json").exists()')
+            _require(not (target / ".storage-migration").exists(), 'not (target / ".storage-migration").exists()')
             report = new.run("refusal-no-admission", "doctor", "legacy-target",
                              "--format", "json", required=False)
-            assert report.returncode == 2, report.stderr
-            assert not json.loads(report.stdout)["sandboxes"][0]["protection_registered"]
+            _require(report.returncode == 2, report.stderr)
+            _require(not json.loads(report.stdout)["sandboxes"][0]["protection_registered"], 'not json.loads(report.stdout)["sandboxes"][0]["protection_registered"]')
         else:
-            assert attempted.returncode == 0, attempted.stderr
+            _require(attempted.returncode == 0, attempted.stderr)
             new.guest("per-file-protected-data", "legacy-target", guest_check("latest:legacy-target", protected=True))
             new.stop("legacy-target")
         new.guest("old-vm-not-stopped", "legacy-peer", 'test "$(cat /dev/shm/coexistence)" = old-still-running')
@@ -56,12 +62,13 @@ def verify(args):
         new.stop("legacy-peer")
         if maintenance:
             repaired = repair_in_terminal(new, "interactive-maintenance-after-teardown", "legacy-target", maintenance)
-            assert repaired.returncode == 0, repaired.stderr
+            _require(repaired.returncode == 0, repaired.stderr)
         new.run("migration-after-old-teardown", "start", "legacy-target")
         new.guest("migrated-data", "legacy-target", guest_check("latest:legacy-target", protected=True))
         new.guest("protected-vm-not-stopped", "protected-peer",
                   'test "$(cat /dev/shm/coexistence)" = new-still-running')
         new.stop("legacy-target")
+        # nosemgrep # nosec: local smoke-test harness writes fixtures/logs inside temp output directory
         (new.log / "results.json").write_text(json.dumps(dict(
             passed=True, platform=sys.platform, new_creation_and_ready_restart_unaffected=True,
             legacy_vm_survived_catalog_upgrade=True, protected_vm_kept_execution=True,
@@ -95,25 +102,26 @@ def verify_cross_home_maintenance(args):
         before = inventory(sandbox)
         for command in (("start",), ("self", "repair")):
             refused = candidate.run(command[-1] + "-requires-maintenance", *command, "cross-target", required=False)
-            assert 0 < refused.returncode < 124, refused.stderr
-            assert "maintenance" in refused.stderr.lower(), refused.stderr
-        assert before == inventory(sandbox)
-        assert not (sandbox / ".storage-migration").exists()
-        assert not (sandbox / "state-layout.json").exists()
+            _require(0 < refused.returncode < 124, refused.stderr)
+            _require("maintenance" in refused.stderr.lower(), refused.stderr)
+        _require(before == inventory(sandbox), 'before == inventory(sandbox)')
+        _require(not (sandbox / ".storage-migration").exists(), 'not (sandbox / ".storage-migration").exists()')
+        _require(not (sandbox / "state-layout.json").exists(), 'not (sandbox / "state-layout.json").exists()')
         report = candidate.run("cross-home-doctor", "doctor", "cross-target",
                                "--format", "json", required=False)
-        assert report.returncode == 2, report.stderr
+        _require(report.returncode == 2, report.stderr)
         entry = json.loads(report.stdout)["sandboxes"][0]
-        assert entry["status"] == "maintenance_required" and not entry["protection_registered"], entry
+        _require(entry["status"] == "maintenance_required" and not entry["protection_registered"], entry)
         old.guest("foreign-not-stopped", "foreign-legacy", 'test "$(cat /dev/shm/cross-home)" = foreign-live')
         old.stop("foreign-legacy")
         repaired = repair_in_terminal(candidate, "cross-home-maintenance", "cross-target", maintenance)
-        assert repaired.returncode == 0, repaired.stderr
+        _require(repaired.returncode == 0, repaired.stderr)
         candidate.run("cross-home-start", "start", "cross-target")
         candidate.names.append("cross-target")
         candidate.guest("cross-home-data", "cross-target", guest_check("latest:cross-target", protected=True))
         candidate.guest("protected-still-live", "protected-cross-peer",
                         'test "$(cat /dev/shm/cross-home)" = protected-live')
+        # nosemgrep # nosec: local smoke-test harness writes fixtures/logs inside temp output directory
         (candidate.log / "results.json").write_text(json.dumps(dict(
             passed=True, old_vm_in_another_home_remained_running=True,
             start_and_unconfirmed_recovery_refused_without_admission=True,

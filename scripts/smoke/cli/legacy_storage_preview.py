@@ -24,6 +24,12 @@ import uuid
 import legacy_storage_migration as migration
 
 
+def _require(condition, detail=""):
+    if not condition:
+        raise AssertionError(detail)
+
+
+
 BRANCH_FILE = "/work/imports/current"
 BRANCHES = ("east", "west")
 
@@ -81,6 +87,7 @@ def produce(args):
                 harness.output / (name + "-original-root-disk.json"))
             cases.append(dict(name=name, branch=branch, kind="unresolved-state", before=migration.inventory(sandbox)))
         manifest = {"schema": migration.SCHEMA, "output": str(harness.output), "image": args.image, "cases": cases}
+        # nosemgrep # nosec: local smoke-test harness writes fixtures/logs inside temp output directory
         (harness.output / "fixtures.json").write_text(json.dumps(manifest, indent=2))
     finally:
         harness.shutdown()
@@ -88,13 +95,13 @@ def produce(args):
 
 def inspect(harness, name):
     result = harness.run(name + "-diagnose", "doctor", name, "--format", "json", required=False)
-    assert result.returncode == 2, result.stderr
+    _require(result.returncode == 2, result.stderr)
     diagnosis = json.loads(result.stdout)["sandboxes"][0]
-    assert diagnosis["status"] == "recovery_required" and not diagnosis["running"], diagnosis
+    _require(diagnosis["status"] == "recovery_required" and not diagnosis["running"], diagnosis)
     candidates = diagnosis["inspection"]["candidates"]
     heads = [view for view in candidates if view["layers"] == 2]
-    assert len(heads) == 1 and len(candidates) == 2, candidates
-    assert {view["disk_id"] for view in candidates} == {"root"}
+    _require(len(heads) == 1 and len(candidates) == 2, candidates)
+    _require({view["disk_id"] for view in candidates} == {"root"}, '{view["disk_id"] for view in candidates} == {"root"}')
     return diagnosis
 
 
@@ -206,8 +213,8 @@ def repair_in_terminal(harness, label, name, maintenance=False):
             else:
                 raise AssertionError(f"unexpected repair prompt: {current}")
         result = subprocess.CompletedProcess(command, wizard.wait(), wizard.transcript, wizard.transcript)
-        assert not any(text in wizard.transcript for text in (
-            "View number", "Browse with", "Preparing read-only copies", "Apply these disk views"))
+        _require(not any(text in wizard.transcript for text in (
+            "View number", "Browse with", "Preparing read-only copies", "Apply these disk views")), 'not any(text in wizard.transcript for text in ( "View number", "Browse with", "Preparing read-only copies", "Apply these disk views"))')
         return result
 
 
@@ -230,31 +237,32 @@ def verify(args):
             name = case["name"]
             branch = case.get("branch")
             # Older disposable fixtures used the prior harness label, not a storage format.
-            assert case.get("kind") in ("unresolved-state", "scripted-selection") and branch in BRANCHES, case
+            _require(case.get("kind") in ("unresolved-state", "scripted-selection") and branch in BRANCHES, case)
             sandbox = harness.home / "sandboxes" / name
             before = migration.inventory(sandbox)
-            assert before == case["before"]
+            _require(before == case["before"], 'before == case["before"]')
             old = None
             if index == 0 and args.producer:
                 artifacts = json.loads((harness.output / "produce/artifacts.json").read_text())
-                assert migration.digest(args.producer) == artifacts["binary_sha256"]
-                assert migration.digest(args.producer_firmware) == artifacts["firmware_sha256"]
+                _require(migration.digest(args.producer) == artifacts["binary_sha256"], 'migration.digest(args.producer) == artifacts["binary_sha256"]')
+                _require(migration.digest(args.producer_firmware) == artifacts["firmware_sha256"], 'migration.digest(args.producer_firmware) == artifacts["firmware_sha256"]')
                 old = migration.Harness(args.output, args.producer, args.producer_firmware, args.label + "-old-cli")
                 old.run("before-diagnosis", "inspect", name)
             catalog = catalog_state(harness.home)
             diagnosis = inspect(harness, name)
             refused = harness.run(name + "-script-needs-investigation", "self", "repair", "--sandbox", name,
                                   "--format", "json", required=False)
-            assert refused.returncode == 2 and "investigation" in refused.stdout
+            _require(refused.returncode == 2 and "investigation" in refused.stdout, 'refused.returncode == 2 and "investigation" in refused.stdout')
             interactive = repair_in_terminal(harness, name + "-interactive-investigation", name)
-            assert interactive.returncode == 2 and "Couldn't safely repair" in interactive.stdout
-            assert inspect(harness, name) == diagnosis and migration.inventory(sandbox) == before
-            assert catalog_state(harness.home) == catalog, "investigation changed the source catalog"
+            _require(interactive.returncode == 2 and "Couldn't safely repair" in interactive.stdout, 'interactive.returncode == 2 and "Couldn\'t safely repair" in interactive.stdout')
+            _require(inspect(harness, name) == diagnosis and migration.inventory(sandbox) == before, 'inspect(harness, name) == diagnosis and migration.inventory(sandbox) == before')
+            _require(catalog_state(harness.home) == catalog, "investigation changed the source catalog")
             if old:
                 old.run("after-investigation", "inspect", name)
-            assert not (sandbox / ".storage-migration").exists() and not (sandbox / "state-layout.json").exists()
+            _require(not (sandbox / ".storage-migration").exists() and not (sandbox / "state-layout.json").exists(), 'not (sandbox / ".storage-migration").exists() and not (sandbox / "state-layout.json").exists()')
             results.append({"case": name, "fixture_branch": branch, "scripted_and_interactive_refusal": True,
                             "original_disks_and_catalog_unchanged": True, "no_candidate_selected": True})
+            # nosemgrep # nosec: local smoke-test harness writes fixtures/logs inside temp output directory
             (harness.log / "results.json").write_text(json.dumps(results, indent=2))
     finally:
         harness.shutdown()
