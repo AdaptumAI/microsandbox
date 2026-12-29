@@ -14,7 +14,13 @@ import time
 import uuid
 from pathlib import Path
 
-assert os.environ.get("MSB_HOME"), "set a disposable MSB_HOME"
+
+def _require(condition, detail=""):
+    if not condition:
+        raise AssertionError(detail)
+
+
+_require(os.environ.get("MSB_HOME"), "set a disposable MSB_HOME")
 binary = os.environ["MSB_PATH"]
 image = os.environ["NESTED_IMAGE"]
 results = Path(os.environ["NESTED_RESULTS"])
@@ -76,12 +82,12 @@ def sample(name):
         fields = line.split()
         if len(fields) == 5 and fields[0] == b"NESTED_PROGRESS":
             counter, timer, identity = map(int, fields[1:4])
-            assert fields[4] == f"disk={counter}".encode(), line
+            _require(fields[4] == f"disk={counter}".encode(), line)
             if busy_mode:
                 if index == 0:
                     return None  # Wait for a complete busy/progress record pair.
                 workers = lines[index - 1].split()
-                assert len(workers) == 3 and workers[0] == b"NESTED_BUSY_PROGRESS", workers
+                _require(len(workers) == 3 and workers[0] == b"NESTED_BUSY_PROGRESS", workers)
                 return counter, timer, identity, *map(int, workers[1:])
             return counter, timer, identity
     return None
@@ -96,50 +102,50 @@ def progressing(name, saved=None):
         now = time.monotonic()
         if current:
             if saved:
-                assert current[2] == saved[2], (name, "cold reboot", saved, current)
-                assert current[0] >= saved[0] and current[1] >= saved[1], (
+                _require(current[2] == saved[2], (name, "cold reboot", saved, current))
+                _require(current[0] >= saved[0] and current[1] >= saved[1], (
                     name,
                     saved,
                     current,
-                )
+                ))
                 if busy_mode:
-                    assert all(a >= b for a, b in zip(current[3:], saved[3:])), (
+                    _require(all(a >= b for a, b in zip(current[3:], saved[3:])), (
                         name,
                         "busy worker restarted",
                         saved,
                         current,
-                    )
+                    ))
             if first is None:
                 first = previous = current
                 started = changed = now
-            assert current[2] == first[2], (name, "workload restarted", first, current)
-            assert current[0] >= previous[0] and current[1] >= previous[1], (
+            _require(current[2] == first[2], (name, "workload restarted", first, current))
+            _require(current[0] >= previous[0] and current[1] >= previous[1], (
                 name,
                 previous,
                 current,
-            )
+            ))
             if busy_mode:
-                assert all(a >= b for a, b in zip(current[3:], previous[3:])), (
+                _require(all(a >= b for a, b in zip(current[3:], previous[3:])), (
                     name,
                     "busy worker counter decreased",
                     previous,
                     current,
-                )
+                ))
             workers_advanced = not busy_mode or all(
                 a > b for a, b in zip(current[3:], previous[3:])
             )
             if current[0] > previous[0] and current[1] > previous[1] and workers_advanced:
                 changed = now
-            assert now - changed < 3, (name, "inner VM stopped progressing", current)
+            _require(now - changed < 3, (name, "inner VM stopped progressing", current))
             previous = current
             if now - started >= 10 and current[0] > first[0] + 20:
                 if os.environ.get("NESTED_CHECK_CLOCK_RATE") == "1":
                     ratio = (current[1] - first[1]) / 1000 / (now - started)
-                    assert 0.8 <= ratio <= 1.2, (name, "guest clock rate", ratio)
+                    _require(0.8 <= ratio <= 1.2, (name, "guest clock rate", ratio))
                     print(name, "guest/host elapsed-time ratio", ratio, flush=True)
                 state = json.loads(run("inspect", name, "--format", "json").stdout)
-                assert state["config"]["resources"]["nested_virt"] is True, state
-                assert state["status"] == "Running", state
+                _require(state["config"]["resources"]["nested_virt"] is True, state)
+                _require(state["status"] == "Running", state)
                 print(name, current, flush=True)
                 return current
         time.sleep(0.3)
@@ -150,7 +156,7 @@ architecture = os.environ.get("NESTED_ARCH", platform.machine()).lower()
 if architecture in ("arm64", "aarch64"):
     machine, console, block = "virt,gic-version=3", "ttyAMA0", "virtio-blk-device"
 else:
-    assert architecture in ("amd64", "x86_64"), architecture
+    _require(architecture in ("amd64", "x86_64"), architecture)
     machine, console, block = "q35,kernel_irqchip=on", "ttyS0", "virtio-blk-pci"
 
 kernel_args = f"console={console} rdinit=/init panic=-1 quiet"
@@ -211,11 +217,9 @@ try:
             ("fork", source, "--name", fork_a),
         ]:
             result = run(*command, check=False)
-            assert result.returncode, command
-            assert (
-                b"nested execution-state capture and restore are not supported"
-                in result.stderr
-            ), result.stderr
+            _require(result.returncode, command)
+            _require(b"nested execution-state capture and restore are not supported"
+                in result.stderr, result.stderr)
         progressing(source, before)
     else:
         run("snapshot", "create", "full", "--from-sandbox", source, "--full")

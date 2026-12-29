@@ -12,6 +12,12 @@ from pathlib import Path
 import subprocess
 
 
+def _require(condition, detail=""):
+    if not condition:
+        raise AssertionError(detail)
+
+
+
 binary = os.environ["MSB_PATH"]
 root = Path(os.environ["CALLER_CONFIG_OVERRIDES_OUT"])
 root.mkdir(parents=True, exist_ok=False)
@@ -38,11 +44,11 @@ def run(*args):
 def verify(name):
     result = run("exec", "--no-tty", name, "--", "sh", "-ec",
                  'test "$LAYER_VALUE" = updated; test "$PWD" = /; echo overrides-ok')
-    assert "overrides-ok" in result
+    _require("overrides-ok" in result, '"overrides-ok" in result')
     config = json.loads(run("inspect", name, "--format", "json"))["config"]
-    assert any(entry == {"key": "LAYER_VALUE", "value": "updated"}
-               for entry in config["env"]), config["env"]
-    assert config["runtime"]["workdir"] == "/", config["runtime"]
+    _require(any(entry == {"key": "LAYER_VALUE", "value": "updated"}
+               for entry in config["env"]), config["env"])
+    _require(config["runtime"]["workdir"] == "/", config["runtime"])
 
 
 try:

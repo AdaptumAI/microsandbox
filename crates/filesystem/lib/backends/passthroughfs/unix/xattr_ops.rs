@@ -158,6 +158,7 @@ pub(crate) fn do_getxattr(
             };
 
             #[cfg(target_os = "macos")]
+            // nosemgrep // nosec: validated open fd and exact-sized buffer passed to macOS fgetxattr syscall
             let ret = unsafe {
                 libc::fgetxattr(
                     fd,
@@ -324,6 +325,7 @@ fn list_raw_xattr_names(fd: i32) -> io::Result<Vec<u8>> {
         };
 
         #[cfg(target_os = "macos")]
+        // nosemgrep // nosec: validated open fd and exact-sized buffer passed to macOS flistxattr syscall
         let ret = unsafe {
             libc::flistxattr(fd, names.as_mut_ptr() as *mut libc::c_char, names.len(), 0)
         };

@@ -104,6 +104,7 @@ pub fn validate_database_inspection(path: &Path) -> io::Result<PathBuf> {
     for suffix in ["-wal", "-shm", "-journal"] {
         let mut name = path.as_os_str().to_os_string();
         name.push(suffix);
+        // nosemgrep // nosec: fixed SQLite sidecar suffix appended to verified owner-private catalog path
         match inspect_catalog_file(Path::new(&name)) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             result => result?,
@@ -432,6 +433,7 @@ fn harden_sidecars(path: &Path) -> io::Result<()> {
     for suffix in ["-wal", "-shm", "-journal"] {
         let mut name = path.as_os_str().to_os_string();
         name.push(suffix);
+        // nosemgrep // nosec: fixed SQLite sidecar suffix appended to verified owner-private catalog path
         harden_if_present(Path::new(&name))?;
     }
     Ok(())

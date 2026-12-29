@@ -15,6 +15,12 @@ from legacy_storage_migration import Harness, inventory, read_manifest
 from legacy_storage_preview import catalog_state, repair_in_terminal
 
 
+def _require(condition, detail=""):
+    if not condition:
+        raise AssertionError(detail)
+
+
+
 def verify(args):
     manifest = read_manifest(args.output.resolve())
     harness = Harness(args.output, args.candidate, args.candidate_firmware, args.label)
@@ -23,30 +29,31 @@ def verify(args):
 
     def record(name, **values):
         results.append(dict(case=name, **values))
+        # nosemgrep # nosec: local smoke-test harness writes fixtures/logs inside temp output directory
         (harness.log / "results.json").write_text(json.dumps(results, indent=2))
 
     try:
         for name in ("orphan-layer", "cross-owned"):
             case = cases[name]
-            assert "setup_error" not in case, case
+            _require("setup_error" not in case, case)
             sandbox = harness.home / "sandboxes" / name
             before = inventory(sandbox, case["external"])
             report = harness.run(name + "-inspect", "doctor", name,
                                  "--format", "json", required=False)
-            assert report.returncode == 2, report.stderr
+            _require(report.returncode == 2, report.stderr)
             entry = json.loads(report.stdout)["sandboxes"][0]
-            assert entry["status"] == "recovery_required", entry
-            assert entry["inspection"]["candidates"], entry
+            _require(entry["status"] == "recovery_required", entry)
+            _require(entry["inspection"]["candidates"], entry)
             catalog = catalog_state(harness.home)
             refused = harness.run(name + "-script-needs-investigation", "self", "repair", "--sandbox", name,
                                   "--format", "json", required=False)
-            assert refused.returncode == 2 and "investigation" in refused.stdout, refused.stdout
+            _require(refused.returncode == 2 and "investigation" in refused.stdout, refused.stdout)
             interactive = repair_in_terminal(harness, name + "-interactive-investigation", name)
-            assert interactive.returncode == 2 and "Couldn't safely repair" in interactive.stdout
-            assert not (sandbox / ".storage-migration").exists()
-            assert not (sandbox / "state-layout.json").exists()
-            assert before == inventory(sandbox, case["external"])
-            assert catalog_state(harness.home) == catalog
+            _require(interactive.returncode == 2 and "Couldn't safely repair" in interactive.stdout, 'interactive.returncode == 2 and "Couldn\'t safely repair" in interactive.stdout')
+            _require(not (sandbox / ".storage-migration").exists(), 'not (sandbox / ".storage-migration").exists()')
+            _require(not (sandbox / "state-layout.json").exists(), 'not (sandbox / "state-layout.json").exists()')
+            _require(before == inventory(sandbox, case["external"]), 'before == inventory(sandbox, case["external"])')
+            _require(catalog_state(harness.home) == catalog, 'catalog_state(harness.home) == catalog')
             record(name, passed=True, scripted_and_interactive_refusal=True,
                    original_disks_and_catalog_unchanged=True, no_candidate_selected=True)
 
@@ -55,9 +62,9 @@ def verify(args):
         sandbox = harness.home / "sandboxes" / name
         before = inventory(sandbox, case["external"])
         refused = repair_in_terminal(harness, name + "-no-invented-bytes", name)
-        assert 0 < refused.returncode < 124
-        assert before == inventory(sandbox, case["external"])
-        assert not (sandbox / ".storage-migration").exists()
+        _require(0 < refused.returncode < 124, '0 < refused.returncode < 124')
+        _require(before == inventory(sandbox, case["external"]), 'before == inventory(sandbox, case["external"])')
+        _require(not (sandbox / ".storage-migration").exists(), 'not (sandbox / ".storage-migration").exists()')
         record(name, passed=True, refused=True, original_disks_unchanged=True)
     except Exception as error:
         record("recovery-verification", passed=False, error=str(error))

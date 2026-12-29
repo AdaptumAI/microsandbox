@@ -825,6 +825,7 @@ mod unix_tests {
     fn private_directory_stays_owner_only_under_zero_umask() {
         let temporary = tempfile::tempdir().unwrap();
         let path = temporary.path().join("private-directory");
+        // nosemgrep // nosec: unit test re-executes current test binary under isolated umask
         let status = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",

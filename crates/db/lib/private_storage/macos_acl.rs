@@ -191,6 +191,7 @@ fn verify_ancestor_acl(acl: &Acl, context: &str) -> io::Result<bool> {
 
 fn grants_only_trusted_user(entry: *mut c_void) -> io::Result<bool> {
     // Darwin returns an allocated 16-byte UUID for the qualifier; copy it before freeing.
+    // nosemgrep // nosec: Darwin ACL FFI entry pointer comes from validated acl_get_entry iteration
     let qualifier = unsafe { acl_get_qualifier(entry) };
     if qualifier.is_null() {
         return Err(io::Error::last_os_error());
@@ -199,6 +200,7 @@ fn grants_only_trusted_user(entry: *mut c_void) -> io::Result<bool> {
     unsafe { acl_free(qualifier) };
     for uid in [unsafe { libc::geteuid() }, 0] {
         let mut trusted = [0; 16];
+        // nosemgrep // nosec: trusted is a stack-allocated 16-byte UUID buffer for Darwin mbr_uid_to_uuid
         let result = unsafe { mbr_uid_to_uuid(uid, trusted.as_mut_ptr()) };
         if result != 0 {
             return Err(io::Error::from_raw_os_error(result));

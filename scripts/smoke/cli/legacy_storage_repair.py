@@ -18,6 +18,12 @@ import legacy_storage_migration as migration
 from legacy_storage_preview import Terminal, catalog_state, produce_branches
 
 
+def _require(condition, detail=""):
+    if not condition:
+        raise AssertionError(detail)
+
+
+
 MENU = "enter select · esc back"
 PICKER = "space select · enter confirm · esc cancel"
 FORBIDDEN = ("View number", "Browse with", "Preparing read-only copies", "Apply these disk views")
@@ -33,6 +39,7 @@ def produce(args):
     def remember(name, owned=(), value=None, unresolved=False):
         cases.append(dict(name=name, owned=owned, value=value or "latest:" + name,
                           unresolved=unresolved, before=migration.inventory(harness.home / "sandboxes" / name)))
+        # nosemgrep # nosec: local smoke-test harness writes fixtures/logs inside temp output directory
         (harness.output / "fixtures.json").write_text(json.dumps(
             dict(schema=migration.SCHEMA, output=str(harness.output), image=args.image, cases=cases), indent=2))
 
@@ -88,7 +95,7 @@ def choose(wizard, current, label):
     """Navigate visible choices, never guess a selection from timing or a raw index."""
     choices = re.findall(r"^\s+([> ]) (.+)$", current, re.M)
     labels = [text for _, text in choices]
-    assert label in labels, (label, current)
+    _require(label in labels, (label, current))
     pointer = next(i for i, (mark, _) in enumerate(choices) if mark == ">")
     wanted = labels.index(label)
     for _ in range(abs(wanted - pointer)):
@@ -98,12 +105,12 @@ def choose(wizard, current, label):
 
 
 def assert_no_browser(wizard):
-    assert not any(text in wizard.transcript for text in FORBIDDEN), wizard.transcript[-3000:]
+    _require(not any(text in wizard.transcript for text in FORBIDDEN), wizard.transcript[-3000:])
 
 
 def unchanged_inputs(harness, expected):
     for name, before in expected.items():
-        assert migration.inventory(harness.home / "sandboxes" / name) == before, name
+        _require(migration.inventory(harness.home / "sandboxes" / name) == before, name)
 
 
 def baseline(args):
@@ -111,20 +118,21 @@ def baseline(args):
     manifest = migration.read_manifest(args.output.resolve())
     harness = migration.Harness(args.output, args.baseline, args.baseline_firmware, args.label)
     cases = {case["name"]: case for case in manifest["cases"]}
-    assert set(cases) == CASES, "fixture production did not complete"
+    _require(set(cases) == CASES, "fixture production did not complete")
     results = []
     for name, case in cases.items():
         if case["unresolved"]:
             continue
         sandbox = harness.home / "sandboxes" / name
-        assert migration.inventory(sandbox) == case["before"], name
+        _require(migration.inventory(sandbox) == case["before"], name)
         result = harness.run(name + "-strict-refusal", "start", name, required=False)
         if result.returncode == 0:
             # A surprising successful start still authorizes stopping this exact fixture.
             harness.stop(name)
-        assert 0 < result.returncode < 124 and "migration/recovery required" in result.stderr, result.stderr
-        assert migration.inventory(sandbox) == case["before"], name
+        _require(0 < result.returncode < 124 and "migration/recovery required" in result.stderr, result.stderr)
+        _require(migration.inventory(sandbox) == case["before"], name)
         results.append(dict(case=name, strict_admission_refused=True, original_disks_unchanged=True))
+        # nosemgrep # nosec: local smoke-test harness writes fixtures/logs inside temp output directory
         (harness.log / "results.json").write_text(json.dumps(results, indent=2))
 
 
@@ -134,12 +142,13 @@ def verify(args):
     maintenance = migration.maintenance_confirmed(args)
     harness = migration.Harness(args.output, args.candidate, args.candidate_firmware, args.label)
     cases = {case["name"]: case for case in manifest["cases"]}
-    assert set(cases) == CASES, "fixture production did not complete"
+    _require(set(cases) == CASES, "fixture production did not complete")
     before = {name: case["before"] for name, case in cases.items()}
     results = []
 
     def record(name, **values):
         results.append(dict(case=name, passed=True, **values))
+        # nosemgrep # nosec: local smoke-test harness writes fixtures/logs inside temp output directory
         (harness.log / "results.json").write_text(json.dumps(results, indent=2))
 
     try:
@@ -149,69 +158,69 @@ def verify(args):
         catalog = catalog_state(harness.home)
         with Terminal(harness, "unresolved-report", ["self", "repair", "--sandbox", "database"]) as wizard:
             current = frame(wizard)
-            assert "Couldn't safely repair 'database'." in current, current
-            assert "We couldn't establish which saved disk state is active." in current, current
-            assert "Original disk files were left unchanged" in current, current
+            _require("Couldn't safely repair 'database'." in current, current)
+            _require("We couldn't establish which saved disk state is active." in current, current)
+            _require("Original disk files were left unchanged" in current, current)
             choose(wizard, current, "Review diagnostic report")
             current = frame(wizard)
-            assert "CLI: " + version in current, current
-            assert "Configured runtime: " + version in current, current
-            assert "Operation: legacy storage repair" in current and "active_state_unresolved" in current
-            assert str(harness.home) not in current and "east.json" not in current and "west.json" not in current
+            _require("CLI: " + version in current, current)
+            _require("Configured runtime: " + version in current, current)
+            _require("Operation: legacy storage repair" in current and "active_state_unresolved" in current, '"Operation: legacy storage repair" in current and "active_state_unresolved" in current')
+            _require(str(harness.home) not in current and "east.json" not in current and "west.json" not in current, 'str(harness.home) not in current and "east.json" not in current and "west.json" not in current')
             # Returning from a report must not start a repair, install a protection record,
             # or change the shared catalog merely to render diagnostic information.
             choose(wizard, current, "Print report for copying")
             current = frame(wizard)
-            assert "microsandbox storage repair report" in current and "Repair results" in current, current
+            _require("microsandbox storage repair report" in current and "Repair results" in current, current)
             choose(wizard, current, "Finish")
-            assert wizard.wait() == 2, wizard.transcript[-3000:]
+            _require(wizard.wait() == 2, wizard.transcript[-3000:])
             assert_no_browser(wizard)
         unchanged_inputs(harness, before)
-        assert catalog_state(harness.home) == catalog
-        assert not (harness.home / "sandboxes/database/.storage-migration").exists()
-        assert not (harness.home / "sandboxes/database/state-layout.json").exists()
+        _require(catalog_state(harness.home) == catalog, 'catalog_state(harness.home) == catalog')
+        _require(not (harness.home / "sandboxes/database/.storage-migration").exists(), 'not (harness.home / "sandboxes/database/.storage-migration").exists()')
+        _require(not (harness.home / "sandboxes/database/state-layout.json").exists(), 'not (harness.home / "sandboxes/database/state-layout.json").exists()')
         record("unresolved-report", catalog_and_originals_unchanged=True, no_disk_browser=True,
                reviewed_report_has_versions=True, guest_contents_and_host_paths_absent=True)
 
         with Terminal(harness, "decline-repair", ["self", "repair", "--sandbox", "app"]) as wizard:
             current = frame(wizard)
-            assert "Confirm storage repairs" in current, current
+            _require("Confirm storage repairs" in current, current)
             wizard.send_key("n")
-            assert wizard.wait() == 2, wizard.transcript[-2000:]
-            assert "cancelled; repair not attempted" in wizard.transcript
+            _require(wizard.wait() == 2, wizard.transcript[-2000:])
+            _require("cancelled; repair not attempted" in wizard.transcript, '"cancelled; repair not attempted" in wizard.transcript')
             assert_no_browser(wizard)
         unchanged_inputs(harness, before)
-        assert catalog_state(harness.home) == catalog
+        _require(catalog_state(harness.home) == catalog, 'catalog_state(harness.home) == catalog')
         record("decline-repair", catalog_and_originals_unchanged=True)
 
         if maintenance:
             # JSON output cannot silently attest to the cross-home maintenance window.
             refused = harness.run("scripted-maintenance-refused", "self", "repair", "--sandbox", "app",
                                   "--format", "json", required=False)
-            assert refused.returncode == 2, refused.stderr
+            _require(refused.returncode == 2, refused.stderr)
             report = json.loads(refused.stdout)
-            assert "interactive maintenance confirmation" in report["next_step"], report
-            assert "without --format json" in report["next_step"], report
+            _require("interactive maintenance confirmation" in report["next_step"], report)
+            _require("without --format json" in report["next_step"], report)
             unchanged_inputs(harness, before)
-            assert catalog_state(harness.home) == catalog
-            assert not (harness.home / "sandboxes/app/.storage-migration").exists()
-            assert not (harness.home / "sandboxes/app/state-layout.json").exists()
+            _require(catalog_state(harness.home) == catalog, 'catalog_state(harness.home) == catalog')
+            _require(not (harness.home / "sandboxes/app/.storage-migration").exists(), 'not (harness.home / "sandboxes/app/.storage-migration").exists()')
+            _require(not (harness.home / "sandboxes/app/state-layout.json").exists(), 'not (harness.home / "sandboxes/app/state-layout.json").exists()')
             record("scripted-maintenance-refused", interactive_remedy=True, catalog_and_originals_unchanged=True)
 
             with Terminal(harness, "decline-maintenance", ["self", "repair", "--sandbox", "app"]) as wizard:
                 current = frame(wizard)
-                assert "Confirm storage repairs" in current, current
+                _require("Confirm storage repairs" in current, current)
                 wizard.send_key("y")
                 current = frame(wizard)
-                assert "macOS maintenance confirmation" in current, current
+                _require("macOS maintenance confirmation" in current, current)
                 wizard.send_key("n")
-                assert wizard.wait() == 2, wizard.transcript[-2000:]
-                assert "maintenance not confirmed" in wizard.transcript, wizard.transcript
+                _require(wizard.wait() == 2, wizard.transcript[-2000:])
+                _require("maintenance not confirmed" in wizard.transcript, wizard.transcript)
                 assert_no_browser(wizard)
             unchanged_inputs(harness, before)
-            assert catalog_state(harness.home) == catalog
-            assert not (harness.home / "sandboxes/app/.storage-migration").exists()
-            assert not (harness.home / "sandboxes/app/state-layout.json").exists()
+            _require(catalog_state(harness.home) == catalog, 'catalog_state(harness.home) == catalog')
+            _require(not (harness.home / "sandboxes/app/.storage-migration").exists(), 'not (harness.home / "sandboxes/app/.storage-migration").exists()')
+            _require(not (harness.home / "sandboxes/app/state-layout.json").exists(), 'not (harness.home / "sandboxes/app/state-layout.json").exists()')
             record("decline-maintenance", catalog_and_originals_unchanged=True, no_admission=True)
 
         # New storage is created normally, then checked as a ready entry without legacy
@@ -222,17 +231,17 @@ def verify(args):
         ready_before = migration.inventory(ready)
         with Terminal(harness, "ready-picker", ["self", "repair"]) as wizard:
             current = wizard.expect(PICKER)
-            assert "database" in current and "app" in current
-            assert not re.search(r"\] ready\s", current), current
+            _require("database" in current and "app" in current, '"database" in current and "app" in current')
+            _require(not re.search(r"\] ready\s", current), current)
             wizard.send_key("r")
             current = wizard.expect(PICKER)
-            assert re.search(r"\] ready\s", current), current
+            _require(re.search(r"\] ready\s", current), current)
             wizard.send_key("r")
             current = wizard.expect(PICKER)
-            assert not re.search(r"\] ready\s", current), current
+            _require(not re.search(r"\] ready\s", current), current)
             wizard.send_key("\x1b")
-            assert wizard.wait() == 2, wizard.transcript[-2000:]
-        assert migration.inventory(ready) == ready_before
+            _require(wizard.wait() == 2, wizard.transcript[-2000:])
+        _require(migration.inventory(ready) == ready_before, 'migration.inventory(ready) == ready_before')
         unchanged_inputs(harness, before)
         record("ready-picker", hidden_by_default=True, explicit_toggle=True, cancellation_preserved_inputs=True)
 
@@ -240,32 +249,32 @@ def verify(args):
             wizard.expect(PICKER)
             wizard.send_key(" ")  # The first row is All listed; ready remains hidden.
             current = wizard.expect(PICKER)
-            assert "[x] All listed" in current, current
+            _require("[x] All listed" in current, current)
             wizard.send_key("\r")
             current = frame(wizard)
-            assert "app" in current and "worker" in current and "database" in current, current
+            _require("app" in current and "worker" in current and "database" in current, current)
             wizard.send_key("y")
             current = frame(wizard)
             # No VMs are running in this fixture. Confirm the macOS prerequisite only when
             # the operator explicitly supplied the harness's maintenance attestation.
             if maintenance:
-                assert "macOS maintenance confirmation" in current, current
+                _require("macOS maintenance confirmation" in current, current)
                 wizard.send_key("y")
                 current = frame(wizard)
-            assert "Repair results" in current, current
-            assert "database" in current and "needs investigation" in current, current
+            _require("Repair results" in current, current)
+            _require("database" in current and "needs investigation" in current, current)
             choose(wizard, current, "Finish")
-            assert wizard.wait() == 2, wizard.transcript[-4000:]
+            _require(wizard.wait() == 2, wizard.transcript[-4000:])
             assert_no_browser(wizard)
-        assert migration.inventory(ready) == ready_before
-        assert migration.inventory(harness.home / "sandboxes/database") == before["database"]
+        _require(migration.inventory(ready) == ready_before, 'migration.inventory(ready) == ready_before')
+        _require(migration.inventory(harness.home / "sandboxes/database") == before["database"], 'migration.inventory(harness.home / "sandboxes/database") == before["database"]')
         for name, case in cases.items():
             if case["unresolved"]:
                 continue
             sandbox = harness.home / "sandboxes" / name
             after = migration.inventory(sandbox)
-            assert all(after.get(path) == checksum for path, checksum in before[name].items()), name
-            assert (sandbox / "state-layout.json").is_file(), name
+            _require(all(after.get(path) == checksum for path, checksum in before[name].items()), name)
+            _require((sandbox / "state-layout.json").is_file(), name)
             harness.names.append(name)
             harness.run(name + "-boot", "start", name)
             harness.guest(name + "-latest-and-boundary", name,
@@ -277,8 +286,8 @@ def verify(args):
                ready_unchanged=True, no_disk_browser=True)
 
         with Terminal(harness, "already-ready", ["self", "repair", "--sandbox", "app"]) as wizard:
-            assert wizard.wait() == 0, wizard.transcript[-2000:]
-            assert "already ready" in wizard.transcript, wizard.transcript
+            _require(wizard.wait() == 0, wizard.transcript[-2000:])
+            _require("already ready" in wizard.transcript, wizard.transcript)
             assert_no_browser(wizard)
         record("already-ready", no_legacy_work=True)
     finally:
