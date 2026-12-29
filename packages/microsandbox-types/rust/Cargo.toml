@@ -33,7 +33,7 @@ ts = [
 
 [dependencies]
 chrono.workspace = true
-dprint-plugin-typescript = { version = "=0.95", optional = true }
+dprint-plugin-typescript = { version = "=0.104.2", optional = true }
 hex.workspace = true
 ipnetwork.workspace = true
 microsandbox-types-macros.workspace = true
