@@ -126,16 +126,18 @@ fn import_block(names: &[&str], decls: &[String], module: &str) -> String {
 /// files from raw `decl()` output rather than ts-rs's own export path.
 fn format_ts(source: &str) -> String {
     use dprint_plugin_typescript::configuration::ConfigurationBuilder;
-    use dprint_plugin_typescript::{FormatTextOptions, format_text};
+    use dprint_plugin_typescript::{FormatMemory, FormatTextOptions, format_text};
     use std::path::Path;
 
     let config = ConfigurationBuilder::new().deno().build();
+    let memory = FormatMemory::new();
     let options = FormatTextOptions {
         config: &config,
         path: Path::new("bindings.ts"),
-        text: source.to_string(),
+        text: source,
         extension: None,
         external_formatter: None,
+        memory: &memory,
     };
     match format_text(options) {
         Ok(Some(formatted)) => formatted,

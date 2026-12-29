@@ -1,5 +1,7 @@
 //! Registry configuration, layered pull options, and credential resolution.
 
+#[cfg(all(feature = "keyring", target_os = "linux"))]
+use std::sync::Arc;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -7,9 +9,17 @@ use std::{
 
 #[cfg(feature = "local")]
 use docker_credential::{CredentialRetrievalError, DockerCredential};
+#[cfg(all(feature = "keyring", any(target_os = "macos", target_os = "windows")))]
+use keyring::{Entry as KeyringEntry, Error as KeyringError, Result as KeyringResult};
+#[cfg(all(feature = "keyring", target_os = "linux"))]
+use keyring_core::{
+    CredentialStore, Entry as KeyringEntry, Error as KeyringError, Result as KeyringResult,
+};
 use microsandbox_types::ConfigPatch;
 use microsandbox_types::RegistryAuth;
 use serde::{Deserialize, Serialize};
+#[cfg(all(feature = "keyring", target_os = "linux"))]
+use zbus_secret_service_keyring_store::Store as SecretServiceStore;
 
 #[cfg(test)]
 use super::layers::BackendConfig;
@@ -290,14 +300,40 @@ impl RegistryAuthEntry {
     any(target_os = "linux", target_os = "macos", target_os = "windows")
 ))]
 impl KeyringRegistryCredential {
-    fn load(hostname: &str) -> Result<Option<Self>, String> {
-        let entry = keyring::Entry::new(REGISTRY_KEYRING_SERVICE, hostname).map_err(|e| {
+    #[cfg(not(target_os = "linux"))]
+    fn with_entry<T>(
+        hostname: &str,
+        op: impl FnOnce(&KeyringEntry) -> KeyringResult<T>,
+    ) -> Result<KeyringResult<T>, String> {
+        let entry = KeyringEntry::new(REGISTRY_KEYRING_SERVICE, hostname).map_err(|e| {
             format!("failed to open OS credential store entry for `{hostname}`: {e}")
         })?;
 
-        let payload = match entry.get_secret() {
+        Ok(op(&entry))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn with_entry<T>(
+        hostname: &str,
+        op: impl FnOnce(&KeyringEntry) -> KeyringResult<T>,
+    ) -> Result<KeyringResult<T>, String> {
+        // Open a fresh Secret Service store per operation instead of keyring
+        // v1's process-global LazyLock so startup races and daemon restarts recover.
+        let store: Arc<CredentialStore> = SecretServiceStore::new().map_err(|e| {
+            format!("failed to open OS credential store entry for `{hostname}`: {e}")
+        })?;
+        let entry = KeyringEntry::new_in_store(&store, REGISTRY_KEYRING_SERVICE, hostname)
+            .map_err(|e| {
+                format!("failed to open OS credential store entry for `{hostname}`: {e}")
+            })?;
+
+        Ok(op(&entry))
+    }
+
+    fn load(hostname: &str) -> Result<Option<Self>, String> {
+        let payload = match Self::with_entry(hostname, |entry| entry.get_secret())? {
             Ok(payload) => payload,
-            Err(keyring::Error::NoEntry) => return Ok(None),
+            Err(KeyringError::NoEntry) => return Ok(None),
             Err(error) => {
                 return Err(format!(
                     "failed to read OS credential for `{hostname}`: {error}"
@@ -311,25 +347,16 @@ impl KeyringRegistryCredential {
     }
 
     fn save(&self, hostname: &str) -> Result<(), String> {
-        let entry = keyring::Entry::new(REGISTRY_KEYRING_SERVICE, hostname).map_err(|e| {
-            format!("failed to open OS credential store entry for `{hostname}`: {e}")
-        })?;
-
         let payload = serde_json::to_vec(self)
             .map_err(|e| format!("failed to serialize keyring credential for `{hostname}`: {e}"))?;
 
-        entry
-            .set_secret(&payload)
+        Self::with_entry(hostname, |entry| entry.set_secret(&payload))?
             .map_err(|e| format!("failed to store OS credential for `{hostname}`: {e}"))
     }
 
     fn delete(hostname: &str) -> Result<(), String> {
-        let entry = keyring::Entry::new(REGISTRY_KEYRING_SERVICE, hostname).map_err(|e| {
-            format!("failed to open OS credential store entry for `{hostname}`: {e}")
-        })?;
-
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        match Self::with_entry(hostname, |entry| entry.delete_credential())? {
+            Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
             Err(error) => Err(format!(
                 "failed to delete OS credential for `{hostname}`: {error}"
             )),
@@ -1311,5 +1338,325 @@ mod tests {
 
         let insecure = cfg.insecure_registries();
         assert_eq!(insecure, vec!["localhost:5050"]);
+    }
+}
+
+#[cfg(all(test, feature = "keyring", target_os = "linux"))]
+mod linux_keyring_tests {
+    use std::{
+        collections::HashMap,
+        ffi::OsString,
+        io::Write,
+        os::unix::{fs::PermissionsExt, net::UnixStream},
+        process::{Child, Command, Stdio},
+        sync::Arc,
+        time::{Duration, Instant},
+    };
+
+    use keyring_core::{CredentialStore, Entry as KeyringEntry};
+    use tempfile::TempDir;
+    use zbus_secret_service_keyring_store::Store as SecretServiceStore;
+
+    use super::{
+        REGISTRY_KEYRING_SERVICE, RegistryAuth, delete_registry_keyring_auth,
+        get_registry_keyring_auth, set_registry_keyring_auth,
+    };
+
+    struct DisposableSecretService {
+        root: TempDir,
+        bus_address: String,
+        previous_bus: Option<OsString>,
+        dbus: Child,
+        keyring: Option<Child>,
+        generation: usize,
+    }
+
+    impl DisposableSecretService {
+        fn start_bus() -> Self {
+            let root = tempfile::tempdir().expect("create isolated keyring tempdir");
+            for sub in ["home", "data", "config", "run"] {
+                std::fs::create_dir_all(root.path().join(sub))
+                    .expect("create isolated keyring directories");
+            }
+            std::fs::set_permissions(
+                root.path().join("run"),
+                std::fs::Permissions::from_mode(0o700),
+            )
+            .expect("chmod isolated XDG_RUNTIME_DIR");
+
+            let bus_path = root.path().join("bus");
+            let bus_address = format!("unix:path={}", bus_path.display());
+            let conf_path = root.path().join("session.conf");
+            let conf = format!(
+                concat!(
+                    "<!DOCTYPE busconfig PUBLIC \"-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN\"\n",
+                    " \"http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd\">\n",
+                    "<busconfig>\n",
+                    "  <type>session</type>\n",
+                    "  <listen>{}</listen>\n",
+                    "  <policy context=\"default\">\n",
+                    "    <allow send_destination=\"*\" eavesdrop=\"true\"/>\n",
+                    "    <allow eavesdrop=\"true\"/>\n",
+                    "    <allow own=\"*\"/>\n",
+                    "  </policy>\n",
+                    "</busconfig>\n"
+                ),
+                bus_address
+            );
+            std::fs::write(&conf_path, conf).expect("write isolated dbus session config");
+
+            let mut dbus = Command::new("dbus-daemon")
+                .arg(format!("--config-file={}", conf_path.display()))
+                .arg("--nofork")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("spawn isolated dbus-daemon");
+
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                if UnixStream::connect(&bus_path).is_ok() {
+                    break;
+                }
+                if let Some(status) = dbus.try_wait().expect("poll dbus-daemon") {
+                    panic!("isolated dbus-daemon exited early: {status}");
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "timed out waiting for isolated dbus-daemon socket"
+                );
+                std::thread::sleep(Duration::from_millis(20));
+            }
+
+            let previous_bus = std::env::var_os("DBUS_SESSION_BUS_ADDRESS");
+            // SAFETY: this ignored test is run single-threaded (--test-threads=1)
+            // against an isolated D-Bus session and restores the previous value on Drop.
+            unsafe {
+                std::env::set_var("DBUS_SESSION_BUS_ADDRESS", &bus_address);
+            }
+
+            Self {
+                root,
+                bus_address,
+                previous_bus,
+                dbus,
+                keyring: None,
+                generation: 0,
+            }
+        }
+
+        fn wait_for_owner(&mut self, expected: bool) {
+            let want = if expected {
+                "boolean true"
+            } else {
+                "boolean false"
+            };
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                let output = Command::new("dbus-send")
+                    .args([
+                        "--session",
+                        "--dest=org.freedesktop.DBus",
+                        "--type=method_call",
+                        "--print-reply",
+                        "/org/freedesktop/DBus",
+                        "org.freedesktop.DBus.NameHasOwner",
+                        "string:org.freedesktop.secrets",
+                    ])
+                    .env("DBUS_SESSION_BUS_ADDRESS", &self.bus_address)
+                    .output()
+                    .expect("run dbus-send NameHasOwner");
+                if output.status.success() && String::from_utf8_lossy(&output.stdout).contains(want)
+                {
+                    return;
+                }
+                if expected
+                    && let Some(child) = self.keyring.as_mut()
+                    && let Some(status) = child.try_wait().expect("poll gnome-keyring-daemon")
+                {
+                    panic!("isolated gnome-keyring-daemon exited early: {status}");
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "timed out waiting for org.freedesktop.secrets owner={expected}"
+                );
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+
+        fn start_keyring(&mut self) {
+            self.generation += 1;
+            let control = self.root.path().join(format!("gkr-{}", self.generation));
+            let mut child = Command::new("gnome-keyring-daemon")
+                .args(["--unlock", "--components=secrets", "--foreground"])
+                .arg(format!("--control-directory={}", control.display()))
+                .env("DBUS_SESSION_BUS_ADDRESS", &self.bus_address)
+                .env("HOME", self.root.path().join("home"))
+                .env("XDG_DATA_HOME", self.root.path().join("data"))
+                .env("XDG_CONFIG_HOME", self.root.path().join("config"))
+                .env("XDG_RUNTIME_DIR", self.root.path().join("run"))
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("spawn isolated gnome-keyring-daemon");
+            {
+                let mut stdin = child.stdin.take().expect("gnome-keyring-daemon stdin");
+                stdin
+                    .write_all(b"disposable-test-passphrase\n")
+                    .expect("write unlock passphrase");
+            }
+            self.keyring = Some(child);
+            self.wait_for_owner(true);
+        }
+
+        fn stop_keyring(&mut self) {
+            if let Some(mut child) = self.keyring.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            self.wait_for_owner(false);
+        }
+    }
+
+    impl Drop for DisposableSecretService {
+        fn drop(&mut self) {
+            if let Some(mut child) = self.keyring.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            let _ = self.dbus.kill();
+            let _ = self.dbus.wait();
+            // SAFETY: restores the prior DBUS_SESSION_BUS_ADDRESS on teardown
+            // in this single-threaded ignored test.
+            unsafe {
+                match &self.previous_bus {
+                    Some(prev) => std::env::set_var("DBUS_SESSION_BUS_ADDRESS", prev),
+                    None => std::env::remove_var("DBUS_SESSION_BUS_ADDRESS"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires isolated Linux dbus-daemon, dbus-send, and gnome-keyring-daemon; run with --ignored --test-threads=1"]
+    fn test_linux_secret_service_recovers_after_unavailable_start_and_daemon_restart() {
+        let mut ss = DisposableSecretService::start_bus();
+        let host = "registry.linux-recovery.test";
+
+        // 1. Secret Service is not running yet: first call reports unavailable
+        // rather than silently returning Ok(None).
+        let initial_err = get_registry_keyring_auth(host)
+            .expect_err("first call before Secret Service starts must fail");
+        assert!(
+            initial_err
+                .to_string()
+                .contains("failed to open OS credential store entry"),
+            "unexpected initial error: {initial_err}"
+        );
+
+        // 2. Start disposable Secret Service in the same process: missing read,
+        // write, read, delete, and persistence setup all succeed.
+        ss.start_keyring();
+        assert!(
+            get_registry_keyring_auth(host)
+                .expect("read missing credential after daemon starts")
+                .is_none()
+        );
+        delete_registry_keyring_auth(host).expect("delete missing credential is a no-op");
+        set_registry_keyring_auth(host, "alice", "token-1")
+            .expect("write credential after daemon starts");
+        assert!(matches!(
+            get_registry_keyring_auth(host).expect("read written credential"),
+            Some(RegistryAuth::Basic { ref username, ref password })
+                if username == "alice" && password == "token-1"
+        ));
+        delete_registry_keyring_auth(host).expect("delete written credential");
+        assert!(
+            get_registry_keyring_auth(host)
+                .expect("confirm deleted credential is gone")
+                .is_none()
+        );
+        set_registry_keyring_auth(host, "alice", "token-persisted")
+            .expect("write credential for restart test");
+
+        // 3. Stop Secret Service, confirm unavailability, then restart it in the
+        // same process and confirm recovery, persistence, update, and delete.
+        ss.stop_keyring();
+        let stopped_err = get_registry_keyring_auth(host)
+            .expect_err("read while Secret Service is stopped must fail");
+        assert!(
+            stopped_err
+                .to_string()
+                .contains("failed to open OS credential store entry"),
+            "unexpected stopped error: {stopped_err}"
+        );
+
+        ss.start_keyring();
+        assert!(matches!(
+            get_registry_keyring_auth(host)
+                .expect("read persisted credential after daemon restart"),
+            Some(RegistryAuth::Basic { ref username, ref password })
+                if username == "alice" && password == "token-persisted"
+        ));
+        set_registry_keyring_auth(host, "alice", "token-2")
+            .expect("update credential after daemon restart");
+        assert!(matches!(
+            get_registry_keyring_auth(host)
+                .expect("read updated credential after daemon restart"),
+            Some(RegistryAuth::Basic { ref username, ref password })
+                if username == "alice" && password == "token-2"
+        ));
+        delete_registry_keyring_auth(host).expect("delete credential after daemon restart");
+        assert!(
+            get_registry_keyring_auth(host)
+                .expect("confirm credential deleted after restart")
+                .is_none()
+        );
+
+        // 4. Verify v3-format entries ({service, username, target: "default",
+        // application: "rust-keyring"}) are found, updated, and deleted, and
+        // that no process-global keyring_core default store was installed.
+        let v3_store: Arc<CredentialStore> =
+            SecretServiceStore::new().expect("open store for v3 seed");
+        let v3_mods = HashMap::from([("target", "default")]);
+        let v3_entry = KeyringEntry::new_in_store_with_modifiers(
+            &v3_store,
+            REGISTRY_KEYRING_SERVICE,
+            host,
+            &v3_mods,
+        )
+        .expect("build v3-style entry");
+        v3_entry
+            .set_secret(br#"{"username":"v3-user","password":"v3-password"}"#)
+            .expect("seed v3 entry");
+        v3_entry
+            .update_attributes(&HashMap::from([("application", "rust-keyring")]))
+            .expect("tag v3 application attribute");
+        drop(v3_entry);
+        drop(v3_store);
+
+        assert!(matches!(
+            get_registry_keyring_auth(host).expect("read v3-style entry"),
+            Some(RegistryAuth::Basic { ref username, ref password })
+                if username == "v3-user" && password == "v3-password"
+        ));
+        set_registry_keyring_auth(host, "v3-user", "v3-updated").expect("update v3-style entry");
+        assert!(matches!(
+            get_registry_keyring_auth(host).expect("read updated v3-style entry"),
+            Some(RegistryAuth::Basic { ref username, ref password })
+                if username == "v3-user" && password == "v3-updated"
+        ));
+        delete_registry_keyring_auth(host).expect("delete v3-style entry");
+        assert!(
+            get_registry_keyring_auth(host)
+                .expect("confirm v3-style entry deleted")
+                .is_none()
+        );
+        assert!(
+            keyring_core::get_default_store().is_none(),
+            "Linux path must not install a process-global default store"
+        );
     }
 }
